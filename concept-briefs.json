@@ -1601,6 +1601,34 @@
       "is_process_type": true,
       "canonical_sentence_cn": "即使明知过去同类任务几乎总是超时超支，人们在规划自己的未来任务时仍会系统性地低估所需的时间、成本与风险，并高估其收益。",
       "canonical_sentence_en": "Even when people know that similar past tasks have almost always taken longer and cost more than planned, they still systematically underestimate the time, costs, and risks of their own future tasks while overestimating the benefits."
+    },
+    "Landauer's principle": {
+      "concept": "Landauer's principle",
+      "concept_cn": "兰道尔原理",
+      "definition_cn": "任何对信息逻辑上不可逆的操作（如擦除一个比特、合并两条计算路径）必然使信息处理装置或其环境的不承载信息的自由度熵增加，即每擦除一比特在温度 T 下至少向环境耗散 k_B T ln 2 的热量——这是计算能量消耗的理论下限。",
+      "definition_en": "Any logically irreversible manipulation of information, such as the erasure of a bit or the merging of two computation paths, must be accompanied by a corresponding entropy increase in the non-information-bearing degrees of freedom of the information-processing apparatus or its environment, setting a theoretical lower limit on the energy consumption of computation (at least k_B T ln 2 of heat dissipated per bit erased at temperature T).",
+      "core_mechanism": "擦除把可处于两个可区分物理状态的记忆复位为单一确定状态，使信息承载自由度的熵减少 k_B ln 2，热力学第二定律据此强制环境（非信息承载自由度）的熵至少增加同量，对应至少 k_B T ln 2 的热量耗散（E = T·ΔS）——这是由第二定律导出的机械性/统计力学式的确定性必然，非意愿、非选择驱动、与任何主体的目的或择优无关。",
+      "key_relations": [
+        "信息—熵—能量的定量绑定：擦除 1 比特 ⇔ 环境熵至少增加 k_B ln 2 ⇔ 至少耗散 k_B T ln 2 热量；室温（约20°C，293.15 K）下约为 0.0175–0.018 eV（≈2.8×10⁻²¹ J）",
+        "与热力学第二定律：兰道尔原理可由第二定律及信息增益伴随的熵变严格导出（Sagawa & Ueda 2008；Cao & Feito 2009），是第二定律在信息操作上的体现，而非独立于热力学的经验定律",
+        "与可逆计算：逻辑可逆（不丢失信息）的计算理论上可不耗散热能，这是可逆计算研究的动机；但逻辑可逆与热力学可逆之间没有先天对应，是否真正省能取决于物理实现",
+        "与信息—功互换（西拉德发动机思想实验，1929）：已知一个物理系统的信息，原则上可从中提取 k_B T ln 2 的功；观测者一旦丧失该信息便无法再使其做功（原理的另一种表述），这也与麦克斯韦妖佯谬的消解相关（Bennett 2003 辩护论文标题即《关于兰道尔原理、可逆计算与麦克斯韦妖的笔记》）",
+        "与计算能效极限（库米定律）：现代计算机每操作能耗仍远高于该下限（英文维基称约十亿倍、2012年；中文维基称百万倍——两版本口径不一，只能确定高出多个数量级）；若能效持续改善的库米定律维持，计算能效约于 2050 年前后逼近兰道尔极限",
+        "与冯·诺伊曼猜想：Rolf Landauer 1961 年在 IBM 提出该原理，为约翰·冯·诺伊曼更早的猜想提供了论证并指出其重要下限（该界限因此又称 Landauer bound / Landauer limit / 兰道尔界限）"
+      ],
+      "common_misconceptions": [
+        "误区：'任何计算操作都必然耗散 k_B T ln 2'。事实：下限只约束逻辑不可逆的操作（擦除、合并计算路径等丢失信息的操作）；不丢失信息的逻辑可逆计算理论上可不耗散热能。",
+        "误区：'擦除的代价必然是热量'。事实：熵增是必然的，但载体不一定是能量——2011 年的推广（Vaccaro & Barnett）表明该代价理论上可由其他守恒量（如角动量）支付，熵增可以不伴随能量损耗；且实际耗散多少热取决于物理实现，而非逻辑操作本身。",
+        "误区：'k_B T ln 2 是任意速度擦除的普适下限'。事实：该值只适用于无限慢（准静态）的擦除；有限时间 τ 内的擦除需要额外正比于 1/τ 的功，速度越快代价越高，下限只在准静态极限下达到（Proesmans、Ehrich & Bechhoefer 2020）。",
+        "误区：'熵增发生在比特这个逻辑对象上'。事实：熵增发生在物理硬件与环境的不承载信息的自由度上，比特作为逻辑实体本身并不'含有'这份熵。",
+        "误区：'用逻辑可逆的系统实现计算就自动省能'。事实：非平衡态统计物理已确立逻辑可逆与热力学可逆没有先天对应——逻辑可逆的计算可用热力学不可逆的过程实现，逻辑不可逆的计算也可用热力学可逆的过程实现；收益取决于具体物理实现，并非自动。",
+        "误区：'存储状态已知时，擦除也必须支付兰道尔代价'。事实：若存储内容事先已知，原则上可准静态、可逆地完成复位而不产生熵变——兰道尔代价针对的是'无论初态为何都要复位到固定态'的不可逆擦除。",
+        "误区：'该原理已被推翻或毫无争议'。事实：它被广泛接受为物理定律并获多次实验证实（2012 年 Nature 首次实测擦除单个比特释放的微量热；2014 年胶体粒子反馈阱高精度验证；2016 年纳米磁体实验翻转一比特约 0.026 eV，仅高出下限约 44%；2018 年 1 K 低温下对量子分子磁体阵列的实验将有效性延伸向量子领域），但历史上曾被指循环论证（Earman & Norton 1998；Shenker 2000；Norton 2004/2011），Bennett（2003）、Ladyman 等（2007）、Jordan & Manikandan 等（2019）作了辩护；2016 年佩鲁贾大学声称'违反兰道尔定律'的实验被 Kish 指出忽略了主要耗散源（输入电极电容的充电电能）而不成立。"
+      ],
+      "literal_domain_to_avoid": "计算机、芯片、存储器、机房、热力学/物理实验室，以及比特擦除、散热测量、热机与麦克斯韦妖实验的字面场景（应将'不可逆地丢弃信息必然留下物理代价'映射到计算与实验室之外的隐喻领域）",
+      "is_process_type": false,
+      "canonical_sentence_cn": "任何对信息逻辑上不可逆的操作，例如擦除一个比特或合并两条计算路径，必然增加信息处理装置或其环境的不承载信息自由度的熵；具体地，擦除一个比特所需的最少能量为 E = k_B T ln 2（k_B 为玻尔兹曼常数，T 为散热器的绝对温度）。",
+      "canonical_sentence_en": "Any logically irreversible manipulation of information, such as the erasure of a bit or the merging of two computation paths, must be accompanied by a corresponding entropy increase in the non-information-bearing degrees of freedom of the information-processing apparatus or its environment; specifically, the minimum energy needed to erase one bit of information is E ≥ k_B T ln 2, where k_B is the Boltzmann constant and T is the absolute temperature."
     }
   }
 }
