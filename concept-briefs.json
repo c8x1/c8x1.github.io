@@ -1657,6 +1657,77 @@
       "is_process_type": true,
       "canonical_sentence_cn": "自催化是这样一种过程：其产物本身充当该反应的催化剂，因而随自身产物的累积先慢（诱导期）、继而自我加速，最终因反应物耗尽而减速，整体呈S型曲线。",
       "canonical_sentence_en": "Autocatalysis is a process in which one of a reaction's products catalyzes the same reaction, so it starts slowly, accelerates as its own product accumulates, and finally slows as the reactant is depleted, tracing a sigmoid curve."
+    },
+    "the FLP impossibility result": {
+      "concept": "the FLP impossibility result",
+      "concept_cn": "FLP 不可能性定理",
+      "definition_cn": "FLP 不可能性定理（Fischer、Lynch、Paterson，1985）：在完全异步（对进程速度、消息延迟、时钟均无任何假设）、且哪怕只有一个进程可能崩溃的分布式系统中，不存在能保证正确进程最终就同一个值达成一致并终止的确定性共识协议。",
+      "definition_en": "The FLP impossibility result (Fischer, Lynch, and Paterson, 1985) states that in a fully asynchronous distributed system in which even a single process may crash, no deterministic consensus protocol can guarantee that the correct processes will ever agree on a value and terminate.",
+      "core_mechanism": "证明核心是双值性（bivalence）保持论证：先证存在决议未预定的初始『双值』配置（0 与 1 都仍可能成为最终决定），再证从任一双值配置出发，假想的对抗性调度者总可把一条关键消息无限推迟、先安排与之不相交的其它事件（依据调度交换性引理），使系统施加该事件后仍是双值配置——如此归纳构造出一条永不做出决定的合法执行；这属 mechanical / deterministic 的数学构造（证明中假想调度者的确定性延迟策略，非自然选择 selection-driven，也不是现实中必然发生的过程——故障进程本身只崩溃、不作恶）。",
+      "key_relations": [
+        "完全异步 ⇄ 不可能性：结论成立的前提是没有任何时序假设——无消息延迟上限、无同步时钟、无法检测崩溃（无法区分『死了』与『很慢』）；一旦放松为部分同步（Dwork–Lynch–Stockmeyer 1988 证明可解）或引入故障检测器（Chandra–Toueg），共识即恢复可解，FLP 因此精确划出了可解与不可解的边界。",
+        "确定性 ⇄ 随机化绕过：FLP 只封死确定性协议；随机化共识算法（Ben-Or 1983、Aspnes 1993）能以概率 1 终止并同时保证安全性与活性，即使面对最坏情况的调度。",
+        "安全性 vs 活性的分裂：FLP 之下安全性（一旦决定则全体一致、不可反悔、输出值必来自某进程的输入）仍可实现，不可保证的是活性（终止性）；Paxos/Raft 的工程路线正是保安全、弃活性——维基 Paxos 条目将其口语化为『一致性协议在安全性、活性、容错三者中至多取二』。",
+        "与拜占庭将军问题的对照：同步系统即使存在作恶的拜占庭故障也有解（口头消息模型需 n>3f），而完全异步系统连一个良性崩溃故障都不可解——『时序未知』是比『节点作恶』更根本的障碍；论文还据此确认了 folklore：每个异步提交协议都有『脆弱窗口』——单个进程的延迟即可让整个算法无限等待。"
+      ],
+      "common_misconceptions": [
+        "『FLP 说异步系统中共识永远无法达成』——错：它只说没有任何算法能保证在所有合法执行中于有限时间内做出决定；导致不终止的调度模式在实践中极难出现，真实系统里共识通常照样达成（维基原文：no algorithm can always reach consensus in bounded time; in practice it is highly unlikely to occur）。",
+        "『FLP 针对的是拜占庭/恶意节点』——错：论文明确不考虑拜占庭故障，且假设消息系统完全可靠（每条消息最终被正确投递恰好一次、可任意延迟与乱序）；唯一的故障类型是单个进程的无声崩溃（unannounced process death）。",
+        "『故障进程会污染或破坏决议结果』——错：障碍不是输出错误值，而是调度者可以无限推迟决定；安全性质（一致、不反悔、有效性）始终可保证，无法保证的只有终止。",
+        "『设计更聪明的确定性协议就能绕过』——错：定理是穷尽性的（对一切确定性协议成立，且已被机械验证、连调度满足公平性假设时都成立，Bisping et al. 2016）；绕过必须修改模型假设——引入随机化、部分同步、故障检测器或时钟/超时。",
+        "『FLP 等价于 CAP 定理』——错：两者相关但不同，CAP 谈网络分区下一致性与可用性的取舍，FLP 谈完全异步下终止性的不可能；『安全/活性/容错三选二』只是对 FLP 的口语化转述，并非定理原文。"
+      ],
+      "literal_domain_to_avoid": "分布式计算/计算机网络的字面场景：进程、节点、服务器、消息传递、共识协议、数据库事务提交、Paxos/Raft、区块链等；寓言应把『无法区分死亡与迟到』『对抗性延迟让悬而未决永远悬置』『双值性（两种结局都还活着）』这些抽象结构迁移到非技术领域，而不是复述计算机故事。",
+      "is_process_type": false,
+      "canonical_sentence_cn": "不存在能容忍单个故障且『完全正确』的共识协议——在完全异步的分布式系统中，哪怕只有一个进程无声崩溃，任何确定性共识协议都存在一条永不做出决定的合法执行。",
+      "canonical_sentence_en": "No consensus protocol is totally correct in spite of one fault: in a completely asynchronous distributed system, even a single unannounced process death can cause any deterministic consensus protocol to have an admissible run in which no decision is ever reached (Fischer, Lynch, and Paterson, Journal of the ACM 32(2):374-382, April 1985)."
+    },
+    "the exploration-exploitation tradeoff": {
+      "concept": "the exploration-exploitation tradeoff",
+      "concept_cn": "探索与利用权衡",
+      "definition_cn": "决策过程中的核心两难：在信息不完整（且可能误导、反馈可能滞后）的环境里，决策者必须在利用已知最优选项与尝试可能带来更优未来结果的新选项之间持续分配有限的选择机会，以最大化长期收益。",
+      "definition_en": "A fundamental dilemma in decision-making: under incomplete and possibly misleading knowledge, a decision-maker must continually allocate its limited choices between exploiting the current best-known option and exploring new options that may lead to better future outcomes, so as to maximize long-term benefit.",
+      "core_mechanism": "非非意愿过程（非 selection-driven／mechanical／deterministic）——它是任何目标导向的序列决策者在不确定下必然遭遇的结构性两难，须经决策者主动的策略选择来体现；其机制为：利用的即时收益受限于可能不完整或误导的当前认知，探索则以牺牲一次利用机会为代价换取信息价值（降低不确定性、发现更优选项的可能）。",
+      "key_relations": [
+        "机会成本互斥：探索与利用共享同一份有限资源（尝试次数／时间），每次探索都以牺牲一次利用机会为代价，长期只利用则牺牲发现更优选项的信息价值。",
+        "短期收益与长期收益的张力：利用优化当下确定的收益，探索投资于未来可能的更优结果；判定标准是长期累积收益而非即时回报，且环境反馈可能不完整或滞后。",
+        "不确定性驱动：两难存在的前提是认知不完整或可能误导；经典解法直接把不确定性计入选项吸引力（ε-贪婪以 ε 概率随机探索、Thompson 采样、置信上界 UCB），蒙特卡洛树搜索亦用 UCB 变体。",
+        "跨领域同构：同一结构性两难反复出现于强化学习与多臂老虎机之外——战略管理领域收录「探索与利用」词条（Rhee & Kim 2018，Palgrave 战略管理百科），亦有跨学科整合研究（Berger-Tal et al. 2014，PLOS ONE「A Multidisciplinary Framework」）。"
+      ],
+      "common_misconceptions": [
+        "把探索与利用当成善恶之争（「探索进步、利用保守」或「探索浪费、利用高效」）：二者都是收益最大化所必需的策略，损失来自失衡——只利用会被不完整或误导的当前认知锁死在次优选项，只探索则永远支付机会成本而无法收获。",
+        "把即时小回报当作选项优劣的证据：误导性奖励（deceptive reward）恰利用这一点，早期的小回报会把决策者从后期才有大收益的选项上引开；稀疏奖励（sparse reward）下长期无反馈也不等于选项差。",
+        "以为新颖或未知本身就有探索价值：不可约的随机噪声（嘈杂电视问题 noisy TV）能让好奇式探索被永远困住——决定探索收益的是信息价值（能否降低不确定性、指向更优选项），而非新颖度本身。",
+        "以为找到当前最佳选项后即可一劳永逸地停止探索：目标函数是长期收益，而当前认知可能不完整或误导，最优平衡是随认知状态动态调整的分配（如探索奖励随访问次数递减的非平稳设计），而非一次性结论。"
+      ],
+      "literal_domain_to_avoid": "赌场与老虎机摇臂（多臂老虎机的字面原型）、机器学习／强化学习／算法智能体／A-B 测试等计算与算法字面场景",
+      "is_process_type": false,
+      "canonical_sentence_cn": "在信息不完整的环境中，最大化长期收益要求把每一次选择在「取当前已知最优」（利用）与「尝试可能更优的未知」（探索）之间分配：探索以即时机会成本换取信息，利用以信息换取当下的确定收益。",
+      "canonical_sentence_en": "Under incomplete knowledge, maximizing long-term benefit requires allocating each choice between taking the current best-known option (exploitation) and trying uncertain options that may prove better (exploration): exploration pays an immediate opportunity cost for information, while exploitation pays information for certain immediate gain."
+    },
+    "negative feedback with delay": {
+      "concept": "negative feedback with delay",
+      "concept_cn": "延迟负反馈振荡",
+      "definition_cn": "当负反馈回路中的信息或纠正作用滞后于被纠状态的变化时，本应把系统拉回并稳定在目标的负反馈反而使系统围绕目标往复振荡、甚至发散失稳的现象。",
+      "definition_en": "The phenomenon in which, because the information or corrective action inside a negative feedback loop lags behind the change it is meant to counter, corrections that should settle the system at its target arrive late and land after the system has crossed the target, so the system oscillates about the target or even diverges.",
+      "core_mechanism": "非意愿过程（mechanical／deterministic 的回路动力学）：负反馈按『测量值减设定值等于误差』持续反向纠正、试图消除偏差，但信息传递与纠正动作滞后于状态变化，纠正总是迟到一步、在系统已经越过目标后才生效，于是把系统推过头、制造出反向的新偏差，欠调与过调（under-/overshoot）交替，形成围绕平衡点的往复振荡；当滞后（相移）趋近180度且回路增益大于1时，迟到的反馈与扰动同相，负反馈在效果上蜕变为正反馈，振荡发散乃至失控。振荡不是任何主体的目的，而是『试图稳定』这一调节行为在延迟条件下的非目的性涌现结果——工程语境中是失稳故障（非意愿），生物语境中调节回路虽经自然选择塑造（selection-driven 的稳态调节），振荡本身却只是副产物。",
+      "key_relations": [
+        "稳定是有条件的，不是负反馈的自动属性：只有纠正量恰当且时机最优时回路才稳定、准确、灵敏；中文维基明确指出『控制系统使用负反馈不表示系统一定稳定』，稳定性须用奈奎斯特判据等专门工具判别。",
+        "滞后到过调的因果链：回路中的延迟／相移使反馈信号迟到，扰动后的欠调与过调接连发生且可不断增大；结构与弹簧-振子同构——回复力把质量拉回平衡点，但抵达平衡点时质量已携带动量冲向另一侧，于是新的反向回复力又被激发。",
+        "延迟的极限情形：相位滞后趋近180度时反馈信号与输入信号同相，负反馈在效果上变成正反馈；而『正反馈加上大于1的增益』即构成失控（runaway）条件，振荡由衰减转为发散。",
+        "同一模式跨领域复现：工程（调速器、伺服机构、负反馈放大器皆可发生振荡；控制工程中视为非意愿现象，称 chattering 或 flapping，如阀颤、路由振荡）、生态（猎食者-猎物 Lotka-Volterra 种群周期）、生理（体温与血糖恒定、胰岛素脉冲式释放、飞行员诱发振荡）、经济（商业周期、自动财政稳定器）——负反馈越普遍，其延迟版振荡就越普遍。",
+        "抑制之道在时机与阻尼，而非力度：惯用手段是衰减或改变问题频率的相位（补偿）、加装低通滤波器或阻尼器、依靠系统自身阻尼；在延迟存在时加大纠正力度只会把系统推得更远、过冲更大。"
+      ],
+      "common_misconceptions": [
+        "『负反馈必然带来稳定』——错：延迟或相位设计不当时，负反馈系统照样振荡甚至失稳；负反馈放大器设计不当会出现振荡，控制系统使用负反馈不表示系统一定稳定，须以奈奎斯特判据等专门判别。",
+        "『系统在振荡，说明反馈方向接反了、或有谁在故意反着推』——错：反馈方向始终指向目标，方向没有错、也没有恶意；出错的只是时机，纠正迟到一步才造成过调。它也不是正反馈：正反馈是放大原始扰动的方向、指数式增长，而延迟负反馈振荡是围绕目标的往复，方向交替反转。",
+        "『振荡需要外部扰动不断推动才能维持』——错：一次性扰动之后，系统自身的滞后动力学就足以维持过调-欠调的往复序列（猎食者-猎物周期、血糖波动皆如此）。",
+        "『纠正更用力、更频繁，就能更快回到目标』——错：有延迟时，更大的纠正量意味着更大的过冲、更剧烈的振荡；真正有效的是缩短延迟、放慢或减量纠正、增加阻尼或做相位补偿。"
+      ],
+      "literal_domain_to_avoid": "控制系统工程／自动化的字面领域：恒温器与自动调温、伺服机构、离心调速器、锁相环、负反馈放大器电路、PID 控制器与调参、过程控制室等；故事不得直接设置在这个领域（直观类比可用淋浴水温忽冷忽热、猎食者-猎物周期等非工程场景）",
+      "is_process_type": true,
+      "canonical_sentence_cn": "当纠正总是迟到，每一次善意的反向拉扯都作用在已经越过目标的状态上，系统便被那股本想让它安定的力量推得来回摇摆，甚至越摇越远。",
+      "canonical_sentence_en": "When correction lags behind the change it opposes, each well-aimed pull toward the target lands after the system has crossed it, so the very force meant to settle the system keeps it swinging back and forth, and may drive it ever farther."
     }
   }
 }
