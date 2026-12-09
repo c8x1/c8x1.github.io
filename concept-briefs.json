@@ -1752,6 +1752,83 @@
       "is_process_type": true,
       "canonical_sentence_cn": "在「出价第二高者也须照付其出价」的拍卖里，每一笔看似理性的止损加价都会把竞价推过奖品面值，最终唯一稳赚的只有拍卖者。",
       "canonical_sentence_en": "In an auction where the second-highest bidder must also pay what they bid, each seemingly rational bid to limit losses drives the price past the face value of the prize, and the only party guaranteed to profit is the auctioneer."
+    },
+    "Bloom filters": {
+      "concept": "Bloom filters",
+      "concept_cn": "布隆过滤器",
+      "definition_cn": "布隆过滤器是伯顿·霍华德·布隆于1970年提出的一种空间高效的概率型数据结构：用一个m位的比特数组和k个哈希函数，以极小的固定空间近似检验某个元素是否属于某个集合。",
+      "definition_en": "A Bloom filter is a space-efficient probabilistic data structure, conceived by Burton Howard Bloom in 1970, that uses a bit array and a set of hash functions to approximately test whether an element is a member of a set.",
+      "core_mechanism": "一个m位全零的比特数组配备k个哈希函数：插入时把元素映射到k个数组位置并置1，查询时检查这k个位置——任一位为0即可断定『肯定不在集合中』，全为1则回答『可能在集合中』，假阳性来自不同元素哈希位的碰撞重叠。本质是人为设计的确定性机械过程（mechanical、deterministic），不是 selection-driven 的非意愿自然过程：误判概率是可预先计算的设计参数，运行时没有任何意图或选择压力参与。",
+      "key_relations": [
+        "误差的单侧不对称是全局根基：查询只会返回『可能在集合中』或『肯定不在集合中』两种结果——假阳性可能发生，假阴性绝不可能发生（前提是哈希函数不变且从不清除任何位）。",
+        "空间与精确性的交换：过滤器完全不存储元素本身，只保存指纹的叠加，因此1%误报率下每元素仅需约9.6比特（与元素大小无关），每元素再加约4.8比特可把误报率再降一个数量级；代价是既不能枚举也不能取回集合中的任何元素。",
+        "只增不删：标准布隆过滤器无法删除元素——任何一位都可能被其他元素共享，清零会连带破坏它们并引入假阴性；支持删除需要计数布隆过滤器等变体（位扩展为计数器，空间约3到4倍）。",
+        "饱和退化：固定尺寸的过滤器永不『装满』（插入永不失败），但误报率随插入元素数n单调上升，直到所有位全为1时一切查询都返回阳性，此时只能整体重建过滤器。",
+        "常数时间与可并行：插入与查询都是O(k)，与集合中已有元素数量无关；k次位查找相互独立，硬件上可并行执行。",
+        "误报率可设计可控：ε ≈ (1 - e^(-kn/m))^k，随位数m增大而降低、随插入元素数n增大而升高；最优哈希函数个数 k = (m/n) ln 2，给定目标误报率后k只取决于ε。"
+      ],
+      "common_misconceptions": [
+        "误区：把『过滤器』当成字面的拦截或筛除装置——它不移动、不删除、不存储任何数据，只对成员资格给出近似判定，数据本身必须另行存放。",
+        "误区：以为误判是双向对称的——误差严格单侧：可能把非成员误判为『在集合中』（假阳性），绝不会把成员判为『不在集合中』（无假阴性）。",
+        "误区：以为『k个位全为1』就证明元素在集合中——全为1只意味着『可能在』，简单布隆过滤器无法区分真成员与碰巧被其他元素置位的假阳性。",
+        "误区：以为能从过滤器还原或枚举集合内容——比特数组只是多个元素指纹的叠加痕迹，不含任何原始数据。",
+        "误区：以为可以直接删除元素——只增不减是结构层面的硬约束而非实现缺陷，清零共享位必然引入假阴性。",
+        "误区：以为假阳性是哈希函数『算错』或系统故障——假阳性是设计之内的碰撞现象，其概率由m、k、n完全决定，可预先计算和设定。",
+        "误区：以为布隆过滤器等价于哈希表——哈希表存储元素本身并给出精确答案，布隆过滤器不存元素、只给单向保证的近似答案，两者只是共享『哈希』一词。"
+      ],
+      "literal_domain_to_avoid": "字面领域：计算机科学与数据结构、算法工程场景（程序员、比特数组、哈希函数、数据库、缓存、服务器、网络等软硬件技术设定）；寓言应把抽象原则——以单侧可控误差换取空间与速度、只增不减的痕迹叠加、饱和退化——映射到非技术领域。",
+      "is_process_type": true,
+      "canonical_sentence_cn": "布隆过滤器以极小空间（1%误报率下每元素不足10比特）检验元素是否属于集合：它可能把不在集合中的元素误判为『在』（假阳性），但绝不会把集合中的元素判为『不在』（无假阴性）；它只支持插入不支持删除，且插入的元素越多，误报率越高。",
+      "canonical_sentence_en": "A Bloom filter tests set membership in a tiny amount of space (under 10 bits per element at a 1% error rate): it may falsely report a non-member as present (false positive) but never reports a member as absent (no false negatives); it supports insertion but not deletion, and its false-positive rate rises as more elements are added."
+    },
+    "the Abilene paradox": {
+      "concept": "the Abilene paradox",
+      "concept_cn": "阿比林悖论",
+      "definition_cn": "群体中没有任何人真心想要某项行动，却因误以为其他人都支持而公开附和，最终全员一致去做一件人人都不想做的事。",
+      "definition_en": "A group collectively decides on a course of action that most or all of its members privately oppose, because each member mistakenly believes the others want it and therefore voices support instead of raising objections.",
+      "core_mechanism": "沟通失效引发的社会心理涌现过程，而非机械或确定性定律，也不是selection-driven的非意愿自然机制，但确实是『非意愿』的：没有任何成员蓄意促成该结局，群体恶果由『误判他人偏好→自认是少数派→自我沉默并口头支持→伪共识形成→集体行动→事后人人懊悔』这一或然而可重复的链条涌现而成。哈维（Jerry B. Harvey，1974年《The Abilene Paradox: The Management of Agreement》）把该过程归纳为五个组成成分：公开的相互附和、无效沟通、基于错误假设的群体情绪表达、决策者事后反思、以及未能识别该过程本身——最后一项使同类坏决策反复重演。",
+      "key_relations": [
+        "与群体迷思（groupthink）互为对照而非同义：群体迷思中成员能正确感知他人偏好，经自欺与动机性推理扭曲自己的真实偏好后自愿顺从，并对结果感觉良好；阿比林悖论中成员恰恰无法感知他人真实偏好，各自私下保留异议却公开迎合，事后人人懊悔。分水岭在『能否感知他人真实意愿』与『是否自欺』。",
+        "与多数无知（pluralistic ignorance）构成因果链：成员低估与自己看法一致的人数、预设最坏情形并提前迎合，是阿比林悖论的诱因之一；中文维基称『多数无知现象可证明阿比林悖论的成立』，而阿比林悖论也被列为多数无知的成因之一，两者互为表里。",
+        "与错误共识效应（false consensus effect）方向相反：错误共识是高估他人与自己一致；阿比林是误以为唯有自己反对，去迎合一个只存在于想象中的多数。",
+        "哈维的核心命题：组织决策的难题不在『管理分歧』而在『管理一致』（the management of agreement）——看起来全体一致的决议可能恰是无人想要的，虚假共识比公开冲突更隐蔽也更危险。"
+      ],
+      "common_misconceptions": [
+        "误以为是多数人的真实偏好压过了少数（多数暴政或屈从压力）：实则没有任何人真心想要该结果，大家所服从的『多数意见』是纯粹的集体幻觉。",
+        "与群体迷思（groupthink）混为一谈：两者都产出集体坏决策，但机制相反——一个靠自欺扭曲己见并乐见结果，一个靠误判他人偏好而违心附和、事后懊悔。",
+        "误以为成员是被胁迫或在蓄意撒谎：他们多半出于不愿扫兴、怕当异类、怕起冲突（『别把船摇翻』心态）而主动口头支持，既非被强制，也非预谋欺骗；被隐瞒的只是各自的私人偏好。",
+        "误以为它只发生在家庭闲谈或小团体：它是正经的组织决策现象，被用于解释水门事件、挑战者号航天飞机灾难、希尔斯堡惨案掩盖等大型组织失败。",
+        "误以为换一套更好的表决或加总规则就能避免：问题不在偏好加总机制，而在真实偏好从未被表达——事前匿名征询或私下问一句『你真的想去吗』即可打破。"
+      ],
+      "literal_domain_to_avoid": "原典轶事的字面场景：酷暑天一家人在德州科尔曼的门廊打多米诺，驱车五十英里去阿比林吃一顿糟糕的晚餐再疲惫返家。寓言不得设在『家人/朋友驱车远行聚餐』这一字面领域，也不得是对该故事（四人你一句我一句附和、回程互相吐真言）的同构复刻。",
+      "is_process_type": true,
+      "canonical_sentence_cn": "阿比林悖论是一种集体谬误：群体集体决定采取一项与多数乃至全体成员个人偏好相反的行动，而每个成员都误以为该行动符合其他大多数人的意愿，于是不提异议，甚至公开表示支持。",
+      "canonical_sentence_en": "The Abilene paradox is a collective fallacy in which a group collectively decides on a course of action that is counter to the preferences of most or all of its members, while each individual believes it to be aligned with the preferences of most of the others."
+    },
+    "the doctrine of double effect": {
+      "concept": "the doctrine of double effect",
+      "concept_cn": "双重效应原则",
+      "definition_cn": "一套源自阿奎那《神学大全》杀人自卫案例的伦理判断标准，用于裁定一个本身正当的行为在可预见地附带坏效果时是否仍属可允许，其核心主张是：被意图的坏效果与仅被预见的坏效果在道德上不等同。",
+      "definition_en": "A set of ethical criteria, originating in Aquinas's treatment of homicidal self-defense, for judging when an otherwise legitimate action that foreseeably also causes a harmful effect remains permissible, hinging on the claim that intended harm and merely foreseen but unintended harm differ morally.",
+      "core_mechanism": "把可允许性的裁决锚定于行为者的意图结构而非单纯后果：行为本身须善或道德中性、坏效果须是预见而非意图的副作用（既非手段也非目的）、好效果须在因果链上至少与坏效果同样直接、并以相称的重大理由压倒坏效果——这是一个规范性的伦理推理框架，不是自然过程，也非 selection-driven / mechanical / deterministic 类非意愿过程。",
+      "key_relations": [
+        "意图与预见之别：原则主张预见（foresight）不等于意图（intention），即使行为者预见到坏效果不可避免，二者仍有道德差别，因此后果相似的行为可以道德不等价",
+        "手段—目的禁令：坏效果若充当实现好效果的因果手段或行为目的，行为即不可允许——善目的不证成恶手段；好效果须在因果上（而非必然在时间上）至少与坏效果同样直接地由行为产生",
+        "比例性与减害义务：须有相称的重大理由使好效果压倒坏效果，且行为者须尽合理努力（due diligence）避免或减轻坏效果",
+        "与后果主义正面对立：后果主义视后果为道德的唯一决定因素，因而是该原则最主要的批评来源；另有非后果主义的批评，如战场滥用与原则「无限弹性」的指摘",
+        "经典应用谱系：阿奎那杀人自卫案例、战术轰炸与恐怖轰炸之别、临终病人阿片类药物镇痛、电车难题、连体婴儿分离案（Re A）"
+      ],
+      "common_misconceptions": [
+        "误以为该原则等于「只要结果好，附带伤害皆可接受」的后果算计——它实际要求各条件全部同时满足（行为本身善或中性、不意图恶果、恶果非手段、比例相称），并附加强制减害义务",
+        "误以为「可预见的伤害就是蓄意的伤害」——这恰是原则否定的等同：预见性副作用与意图中的伤害被主张有不同道德地位，即便伤害被预见到不可避免",
+        "误以为该原则是免罪万能牌，可把一切伤害事后说成「副作用」——批评者（如 Hoyt、Holmes）指出其在现代战争等语境下易被操纵而「无限弹性」，而原则自身的减害条款正是对这种滥用的约束",
+        "误以为「双重效应」指两个效果都被意图或都被追求——实际上只有好效果被意图，坏效果必须是既非手段也非目的的纯粹预见性附带结果",
+        "误以为它是纯宗教教条而只适用于天主教伦理——它虽源于基督教哲学（阿奎那、经院传统），但已进入世俗的战争伦理、医疗伦理与法学的公共讨论"
+      ],
+      "literal_domain_to_avoid": "经典案例的字面场景：军事轰炸（战术轰炸与恐怖轰炸之辨、空袭平民伤亡的附带说辞）与临终医疗（阿片类药物加速死亡、安乐死、颅骨穿孔术案例），以及杀人自卫的原始案例——寓言不应直接落在这些领域",
+      "is_process_type": false,
+      "canonical_sentence_cn": "一个本身善或道德中性的行为，若好效果是行为者所意图、坏效果仅为可预见但非意图的副作用且并非达成好效果的手段，并有相称的重大理由使好效果压倒坏效果，则该行为纵使附带坏效果亦属可允许。",
+      "canonical_sentence_en": "An action is permissible despite its foreseen bad effect provided the act itself is good or morally neutral, the bad effect is neither intended as a means nor sought as an end, and a proportionately grave reason lets the good effect outweigh the bad."
     }
   }
 }
