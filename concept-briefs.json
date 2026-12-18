@@ -1906,6 +1906,33 @@
       "is_process_type": false,
       "canonical_sentence_cn": "要使计算机在智力测验或下棋上达到成人水平相对容易，而要赋予它们一岁幼儿般的感知与行动能力，却困难甚至不可能。（莫拉维克，1988）",
       "canonical_sentence_en": "It is comparatively easy to make computers exhibit adult level performance on intelligence tests or playing checkers, and difficult or impossible to give them the skills of a one-year-old when it comes to perception and mobility. (Hans Moravec, Mind Children, 1988)"
+    },
+    "cascading failure": {
+      "concept": "cascading failure",
+      "concept_cn": "级联失效",
+      "definition_cn": "在由互联部件构成的系统中，一个或少数部件失效后，被迫承接其载荷的其余部件接连过载失效，并借正反馈逐步放大，直至大面积乃至全系统崩溃。",
+      "definition_en": "A failure in a system of interconnected parts in which the loss of one or a few parts forces the surviving parts to carry the shifted load, so they fail in turn, escalating through positive feedback toward a system-wide collapse.",
+      "core_mechanism": "机械的载荷再分配过程（mechanical／overload-redistribution；非选择驱动、非任何主体的意愿，给定拓扑与载荷下基本决定论式，亦有概率化建模）：一个部件失效，其载荷或职能即被转嫁给互联的幸存部件；超出容量的幸存者随之失效并继续向外转嫁，正反馈使失效如涟漪般逐级扩张，直到绝大部分部件失灵或系统与载荷源功能断开；传播可以快于干预——电力系统中控制信号的传播不比过载传播得更快，无法抢在浪头之前预警隔离。",
+      "key_relations": [
+        "载荷转移—补偿—过载的正反馈环：部件失效后，其余部件必须补偿其功能，由此过载失效，再把载荷压给更多幸存者，失效一个接一个滚大，如涟漪贯穿全系统，直到几乎所有元件失灵或系统与载荷源断开——满载或略超载的电网中，单台变压器失效即可令大电网崩溃。",
+        "互联结构本身是根因，而非个体：金融学称之为系统性风险，且风险不在于单个机构本身，而在于互联关系——据此才有 too big to fail（TBTF）与 too interconnected to fail（TICTF）之别；一家机构倒闭经交易对手关系传染开来。",
+        "跨网络相互依赖的放大效应：水、交通、燃料、电力等基础设施彼此耦合，一个网络中少数节点失效可在多个相互依赖网络间迭代级联，后果还会跨网往返反馈——2003年意大利大停电波及铁路、医疗、金融与电信，电信故障又反过来削弱电网调度，对电网形成正反馈。",
+        "初始失效与最终灾难不成比例：满载或略超载系统中，单点失效即可引爆全局——例行维护下线一台节点、一台设备故障、甚至一次带缺陷的常规软件升级都足够：2012年12月Gmail因负载均衡软件误用all而非some的逻辑，18分钟内全球损失40%服务，级联经部分更新所有节点而扩散，最终靠完整更新单个节点才止住。",
+        "冗余与重路由是传播通道而非保险：备份系统迅速把流量改道到替代路径，替代路径因突然承接超额流量而倒下，失效沿新路径蔓延，还能经间接依赖（如DNS解析故障）波及起初毫不相干的系统，点燃另一场独立的级联。",
+        "同一机制跨基材同构复现：电力输电、计算机网络（拥塞崩溃）、结构力学（拉链效应：海厄特摄政天桥因施工错误本已超应力，一根竖直吊杆失效致邻杆顺序失效如拉链拉开）、电子学（科克罗夫特-瓦尔顿倍压整流器一只二极管击穿可致全部二极管在不到一秒内击穿；2001年超级神冈数千支玻璃光电倍增管因单支内爆的冲击波连锁内爆）、生物（缺血级联：小灶缺血释放毒素杀死远多于初始损伤的细胞并释放更多毒素；关键种灭绝引发连环灭绝）、金融（交易对手传染）——互联加载荷补偿的结构不变，基材可换。",
+        "止住级联靠实时监控与审慎的主动切断：用计算机模拟可能的失效算出安全裕度、找出最易引发级联的部位，实时监测并在恰当处果断切除部分元件（牺牲局部保全整体）方可阻止；放任的级联不会停在初始诱因消失处。"
+      ],
+      "common_misconceptions": [
+        "把级联失效当成多米诺骨牌式的接触传染：骨牌是被前一张碰倒的，而级联失效里倒下的部件不碰任何人——它把担子卸给幸存者，幸存者是被压垮的；传播媒介是载荷再分配，不是接触推倒。",
+        "以为灾难性崩溃需要灾难性的初始原因：实际在满载或略超载系统上，单点失效（一次例行维护、一行错误逻辑、一台变压器）即可引发全系统崩溃；初始失效的大小不预示最终规模。",
+        "以为毛病出在某个坏零件身上，修好它就万事大吉：系统性风险源于互联结构而非个体机构；级联在诱因消失后仍继续推进，直到绝大部分部件失灵或系统与载荷源功能断开。",
+        "以为冗余和备份等于安全：重路由恰恰是级联的传播路径；替代路径与备用节点因突然超额承接而成为下一批倒下者，甚至波及起初毫不相干的系统。",
+        "以为失效是单向一次性事件：网络中常见行走式失效（walking failure）——一段失效、下一段跟着失效、第一段恢复后又在后续冲击中再失效，同样的涟漪可在同样区段间往返数遍才趋于稳定。"
+      ],
+      "literal_domain_to_avoid": "电力网与停电（输电线、变压器、调度中心）、计算机网络与服务器运维（路由器、负载均衡、机房）、金融系统与银行／机构倒闭、工程结构连续坍塌（桥梁、悬吊走道的拉链效应）等词条正文直接讨论的字面领域一律避开；词条中的生物字面案例（脑卒中缺血级联、关键种灭绝）亦不宜作直接设定；尤其不得用推倒多米诺骨牌作字面场景——那是接触传染，机制上就不是级联失效。",
+      "is_process_type": true,
+      "canonical_sentence_cn": "级联失效是互联部件构成的系统中的一种失效：其中一个或少数部件的失效导致其他部件失效，并因正反馈而逐步扩大。（英文维基百科词条首句的中译）",
+      "canonical_sentence_en": "A cascading failure is a failure in a system of interconnected parts in which the failure of one or few parts leads to the failure of other parts, growing progressively as a result of positive feedback. (English Wikipedia, lead sentence, fetched 2026-12-19)"
     }
   }
 }
