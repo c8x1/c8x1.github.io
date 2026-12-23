@@ -1,0 +1,49 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import EditionView from '../components/EditionView.astro';
+import Masthead from '../components/Masthead.astro';
+import Footer from '../components/Footer.astro';
+import {
+  getAllResearch,
+  getArticleBySlug,
+  getEditionNeighbors,
+  getLatestEdition,
+} from '../lib/content';
+
+const edition = getLatestEdition();
+const research = getAllResearch();
+const featuredArticle =
+  edition && edition.featured.kind !== 'sunday-digest'
+    ? getArticleBySlug(edition.featured.articleSlug)
+    : null;
+const neighbors = edition ? getEditionNeighbors(edition.date) : { older: null, newer: null };
+const recommendedResearch =
+  edition && edition.featured.kind === 'sunday-digest'
+    ? research.find((r) => r.id === edition.featured.recommendedResearchId) ?? null
+    : null;
+---
+
+<BaseLayout
+  title={edition ? `晨纸 · Daily Folio | No. ${String(edition.issueNumber).padStart(3, '0')}` : '晨纸 · Daily Folio'}
+  description={edition?.editorNote}
+>
+  {edition ? (
+    <EditionView
+      edition={edition}
+      featuredArticle={featuredArticle}
+      olderEdition={neighbors.older}
+      newerEdition={neighbors.newer}
+      latestResearch={research}
+      recommendedResearch={recommendedResearch}
+      isHome={true}
+    />
+  ) : (
+    <>
+      <Masthead active="today" />
+      <main class="container" style="padding: 64px 28px;">
+        <div class="empty-state">尚未发布任何刊期。请通过 publisher 工具生成首期早报。</div>
+      </main>
+      <Footer />
+    </>
+  )}
+</BaseLayout>

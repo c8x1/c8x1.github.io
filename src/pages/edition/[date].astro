@@ -1,0 +1,50 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import EditionView from '../../components/EditionView.astro';
+import {
+  getAllEditions,
+  getAllResearch,
+  getArticleBySlug,
+  getEditionNeighbors,
+  type Edition,
+} from '../../lib/content';
+import { formatIssueNo } from '../../lib/url';
+
+export function getStaticPaths() {
+  return getAllEditions().map((edition) => ({
+    params: { date: edition.date },
+    props: { edition },
+  }));
+}
+
+interface Props {
+  edition: Edition;
+}
+
+const { edition } = Astro.props;
+const research = getAllResearch();
+const featuredArticle =
+  edition.featured.kind !== 'sunday-digest'
+    ? getArticleBySlug(edition.featured.articleSlug)
+    : null;
+const neighbors = getEditionNeighbors(edition.date);
+const recommendedResearch =
+  edition.featured.kind === 'sunday-digest'
+    ? research.find((r) => r.id === edition.featured.recommendedResearchId) ?? null
+    : null;
+---
+
+<BaseLayout
+  title={`${formatIssueNo(edition.issueNumber)} · ${edition.date} | 晨纸`}
+  description={edition.editorNote}
+>
+  <EditionView
+    edition={edition}
+    featuredArticle={featuredArticle}
+    olderEdition={neighbors.older}
+    newerEdition={neighbors.newer}
+    latestResearch={research}
+    recommendedResearch={recommendedResearch}
+    isHome={false}
+  />
+</BaseLayout>

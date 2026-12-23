@@ -1,0 +1,52 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  itemKey: string;
+  saveKind: 'article' | 'frontier' | 'oss' | 'research' | 'legacy';
+  title: string;
+  url: string;
+  meta?: string;
+  targetCardId?: string;
+  compact?: boolean;
+}
+
+const {
+  itemKey,
+  saveKind,
+  title,
+  url,
+  meta = '',
+  targetCardId,
+  compact = false,
+} = Astro.props;
+---
+
+<div class="action-group">
+  <button
+    type="button"
+    class={`chip-btn read-btn${compact ? ' icon-only' : ''}`}
+    data-read-key={itemKey}
+    data-target-card={targetCardId}
+    aria-pressed="false"
+    title="标记已读"
+  >
+    <Icon name="check" size={13} />
+    {!compact && <span data-label>标记已读</span>}
+  </button>
+  <button
+    type="button"
+    class={`chip-btn save-btn${compact ? ' icon-only' : ''}`}
+    data-save-key={itemKey}
+    data-save-kind={saveKind}
+    data-save-title={title}
+    data-save-url={url}
+    data-save-meta={meta}
+    aria-pressed="false"
+    title="收藏到稍后读"
+  >
+    <span data-icon="outline"><Icon name="bookmark" size={13} /></span>
+    <span data-icon="filled" style="display:none"><Icon name="bookmark-filled" size={13} /></span>
+    {!compact && <span data-label>收藏</span>}
+  </button>
+</div>

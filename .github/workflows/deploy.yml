@@ -1,8 +1,9 @@
-name: Deploy to GitHub Pages
+name: Deploy Daily Folio to GitHub Pages
 
 on:
   push:
     branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,66 +24,26 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
-      - name: Generate article pages
-        run: node build-all.js
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
 
-      - name: Generate RSS feed
-        run: |
-          if [ ! -f feed.xml ]; then
-            node -e '
-            const fs = require("fs");
-            const path = require("path");
+      - name: Validate content contract
+        run: npm run validate
 
-            const articlesPath = path.join("dist", "articles.json");
-            if (!fs.existsSync(articlesPath)) {
-              console.log("No dist/articles.json found, skipping feed generation.");
-              process.exit(0);
-            }
-
-            const data = JSON.parse(fs.readFileSync(articlesPath, "utf-8"));
-            const articles = data.articles || [];
-
-            const items = articles.slice(0, 50).map(a => {
-              const title = (a.title || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-              const link = a.originalUrl || "";
-              const desc = (a.summary || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-              const date = a.date ? new Date(a.date).toUTCString() : "";
-              return "    <item>\n" +
-                     "      <title>" + title + "</title>\n" +
-                     (link ? "      <link>" + link + "</link>\n" : "") +
-                     (desc ? "      <description>" + desc + "</description>\n" : "") +
-                     (date ? "      <pubDate>" + date + "</pubDate>\n" : "") +
-                     "    </item>";
-            }).join("\n");
-
-            const feed = [
-              "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
-              "<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">",
-              "  <channel>",
-              "    <title>Noc Daily</title>",
-              "    <link>https://c8x1.github.io</link>",
-              "    <description>Daily curated articles</description>",
-              "    <language>zh-CN</language>",
-              "    <atom:link href=\"https://c8x1.github.io/feed.xml\" rel=\"self\" type=\"application/rss+xml\"/>",
-              items,
-              "  </channel>",
-              "</rss>"
-            ].join("\n") + "\n";
-
-            fs.writeFileSync("feed.xml", feed, "utf-8");
-            console.log("Generated feed.xml with " + Math.min(articles.length, 50) + " items.");
-            '
-          fi
+      - name: Build static site
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload artifact
+      - name: Upload dist artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: ./dist
 
   deploy:
     environment:

@@ -1,0 +1,146 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Masthead from '../components/Masthead.astro';
+import Footer from '../components/Footer.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<BaseLayout title="收藏与稍后读 | 晨纸 · Daily Folio">
+  <Masthead active="saved" />
+
+  <main class="container">
+    <div class="page-hero">
+      <div class="kicker">SAVED &amp; READING LIST</div>
+      <h1 class="page-title">收藏与稍后读</h1>
+      <p class="page-lead">
+        保存在当前浏览器的文章、前沿短讯、开源项目与研报。可随时导出 JSON 备份，未来也便于同步到移动端。
+      </p>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="pager-link" id="export-saved-btn">
+        <Icon name="download" size={14} />
+        <span>导出 JSON 备份</span>
+      </button>
+      <button type="button" class="pager-link" id="clear-saved-btn">
+        <Icon name="trash" size={14} />
+        <span>清空全部收藏</span>
+      </button>
+      <span class="result-count" id="saved-total">0 项</span>
+    </div>
+
+    <div id="saved-root"></div>
+  </main>
+
+  <script is:inline>
+    (function () {
+      var KIND_LABELS = {
+        article: '主菜文章 / 寓言',
+        frontier: '前沿雷达',
+        oss: '开源项目',
+        research: '案头研报 / 专题',
+        legacy: '历史归档文章',
+      };
+
+      function esc(s) {
+        var d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+      }
+
+      function render() {
+        var root = document.getElementById('saved-root');
+        var totalEl = document.getElementById('saved-total');
+        if (!window.FolioState) return;
+        var st = window.FolioState.load();
+        var items = Object.values(st.saved || {}).sort(function (a, b) {
+          return (b.savedAt || '').localeCompare(a.savedAt || '');
+        });
+        totalEl.textContent = items.length + ' 项';
+
+        if (!items.length) {
+          root.innerHTML =
+            '<div class="empty-state">还没有收藏任何条目。逛今日刊、研报或历史库时点击「收藏」即可暂存到这里。</div>';
+          return;
+        }
+
+        var groups = {};
+        items.forEach(function (it) {
+          var k = it.kind || 'article';
+          if (!groups[k]) groups[k] = [];
+          groups[k].push(it);
+        });
+
+        var html = '';
+        Object.keys(groups).forEach(function (k) {
+          html += '<section class="saved-group">';
+          html += '<h2 class="month-heading">' + esc(KIND_LABELS[k] || k) + ' · ' + groups[k].length + ' 项</h2>';
+          groups[k].forEach(function (it) {
+            var isExt = /^https?:\/\//i.test(it.url || '');
+            html += '<div class="saved-row">';
+            html += '<div>';
+            html +=
+              '<a class="saved-row-title" href="' +
+              esc(it.url || '#') +
+              '"' +
+              (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') +
+              '>' +
+              esc(it.title || it.key) +
+              '</a>';
+            html +=
+              '<div class="edition-row-sub">' +
+              esc(it.meta || '') +
+              (it.savedAt ? ' · 收藏于 ' + esc(it.savedAt) : '') +
+              '</div>';
+            html += '</div>';
+            html +=
+              '<button type="button" class="chip-btn" data-remove-key="' +
+              esc(it.key) +
+              '">移除</button>';
+            html += '</div>';
+          });
+          html += '</section>';
+        });
+        root.innerHTML = html;
+      }
+
+      document.getElementById('saved-root').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-remove-key]');
+        if (!btn || !window.FolioState) return;
+        var key = btn.getAttribute('data-remove-key');
+        var st = window.FolioState.load();
+        delete st.saved[key];
+        window.FolioState.save(st);
+        window.FolioState.sync();
+        render();
+      });
+
+      document.getElementById('export-saved-btn').addEventListener('click', function () {
+        if (!window.FolioState) return;
+        var st = window.FolioState.load();
+        var blob = new Blob([JSON.stringify(st, null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'daily-folio-state-' + new Date().toISOString().slice(0, 10) + '.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('clear-saved-btn').addEventListener('click', function () {
+        if (!window.FolioState) return;
+        if (!confirm('确认清空全部收藏？已读记录不会被删除。')) return;
+        var st = window.FolioState.load();
+        st.saved = {};
+        window.FolioState.save(st);
+        window.FolioState.sync();
+        render();
+      });
+
+      document.addEventListener('DOMContentLoaded', render);
+      window.addEventListener('folio:state-change', render);
+    })();
+  </script>
+
+  <Footer />
+</BaseLayout>

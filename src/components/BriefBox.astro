@@ -1,0 +1,23 @@
+---
+import type { ArticleBrief } from '../lib/content';
+
+interface Props {
+  brief: ArticleBrief;
+  label?: string;
+}
+
+const { brief, label = '1 分钟导读' } = Astro.props;
+---
+
+<aside class="brief-box" aria-label={label}>
+  <div class="brief-label">{label}</div>
+  <p class="brief-thesis">{brief.thesis}</p>
+  <ul class="brief-list">
+    {brief.takeaways.map((point) => (
+      <li>{point}</li>
+    ))}
+  </ul>
+  <p class="brief-why">
+    <strong>为什么值得读：</strong>{brief.whyRead}
+  </p>
+</aside>

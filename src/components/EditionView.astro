@@ -1,0 +1,333 @@
+---
+import Masthead from './Masthead.astro';
+import Footer from './Footer.astro';
+import Icon from './Icon.astro';
+import BriefBox from './BriefBox.astro';
+import ActionButtons from './ActionButtons.astro';
+import type { Article, Edition, ResearchItem } from '../lib/content';
+import {
+  articleHref,
+  editionHref,
+  formatDateCN,
+  formatIssueNo,
+  withBase,
+} from '../lib/url';
+
+interface Props {
+  edition: Edition;
+  featuredArticle: Article | null;
+  olderEdition: Edition | null;
+  newerEdition: Edition | null;
+  latestResearch: ResearchItem[];
+  recommendedResearch: ResearchItem | null;
+  isHome?: boolean;
+}
+
+const {
+  edition,
+  featuredArticle,
+  olderEdition,
+  newerEdition,
+  latestResearch,
+  recommendedResearch,
+  isHome = false,
+} = Astro.props;
+
+const cadenceLabel =
+  edition.cadenceType === 'essay'
+    ? '双语精选 · 长文导读'
+    : edition.cadenceType === 'parable'
+      ? '概念寓言 · 谜底待揭晓'
+      : '周日复盘 · 一周精粹';
+---
+
+<Masthead
+  active={isHome ? 'today' : ''}
+  issueNumber={edition.issueNumber}
+  date={edition.date}
+  weekday={edition.weekday}
+/>
+
+<main class="container">
+  <!-- Edition Strip -->
+  <div class="edition-strip">
+    <div>
+      <div class="edition-meta-row">
+        <span class="issue-pill">{formatIssueNo(edition.issueNumber)}</span>
+        <span>{formatDateCN(edition.date)} · {edition.weekday}</span>
+        <span>·</span>
+        <span>{cadenceLabel}</span>
+        <span>·</span>
+        <span>约 {edition.estimatedMinutes} 分钟扫完</span>
+      </div>
+      <p class="editor-note">{edition.editorNote}</p>
+    </div>
+    <div class="edition-pager" aria-label="刊期切换">
+      <a
+        href={olderEdition ? editionHref(olderEdition.date) : '#'}
+        class={`pager-link${olderEdition ? '' : ' disabled'}`}
+      >
+        <Icon name="arrow-left" size={13} />
+        <span>上一期</span>
+      </a>
+      <a
+        href={newerEdition ? editionHref(newerEdition.date) : '#'}
+        class={`pager-link${newerEdition ? '' : ' disabled'}`}
+      >
+        <span>下一期</span>
+        <Icon name="arrow-right" size={13} />
+      </a>
+    </div>
+  </div>
+
+  <!-- Lead Feature -->
+  <section class="feature-section" aria-label="今日主菜">
+    {edition.featured.kind === 'sunday-digest' ? (
+      <div class="feature-grid">
+        <div>
+          <div class="kicker">周日复盘 · 一周精粹</div>
+          <h1 class="feature-title">{edition.featured.title}</h1>
+          <p class="feature-summary">{edition.featured.summary}</p>
+          <div class="digest-radar-list">
+            {edition.featured.topRadarRefs.map((ref, idx) => (
+              <div class="digest-radar-item">
+                <span class="frontier-num" style="margin-right:8px;">0{idx + 1}</span>
+                <span>{ref}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        {recommendedResearch && (
+          <aside class="brief-box">
+            <div class="brief-label">周日深读 · 案头推荐</div>
+            <h2 class="brief-thesis">{recommendedResearch.title}</h2>
+            <p class="feature-summary" style="font-size:14.5px; margin-bottom:16px;">
+              {recommendedResearch.description}
+            </p>
+            <a
+              href={withBase(recommendedResearch.file)}
+              class="cta-primary"
+              target={/^https?:\/\//.test(recommendedResearch.file) ? '_blank' : undefined}
+              rel={/^https?:\/\//.test(recommendedResearch.file) ? 'noopener noreferrer' : undefined}
+            >
+              <span>打开研报</span>
+              <Icon name="arrow-right" size={15} />
+            </a>
+          </aside>
+        )}
+      </div>
+    ) : featuredArticle ? (
+      <div class="feature-grid" id={`feature-${featuredArticle.id}`} data-item-card>
+        <div>
+          <div class="kicker">
+            <span>{featuredArticle.type === 'parable' ? '概念寓言' : '双语精选'}</span>
+            <span>·</span>
+            <span>约 {featuredArticle.readMinutes} 分钟</span>
+            {featuredArticle.type === 'parable' && (
+              <>
+                <span>·</span>
+                <span>谜底待揭晓</span>
+              </>
+            )}
+          </div>
+          <h1 class="feature-title">
+            <a href={articleHref(featuredArticle.date, featuredArticle.id)}>
+              {featuredArticle.title}
+            </a>
+          </h1>
+          {featuredArticle.titleEn && featuredArticle.type === 'essay' && (
+            <p class="feature-title-en">{featuredArticle.titleEn}</p>
+          )}
+          <div class="feature-byline">
+            <span>{featuredArticle.author}</span>
+            <span class="dot">/</span>
+            <span>{featuredArticle.source}</span>
+            {featuredArticle.type === 'essay' && (
+              <>
+                <span class="dot">/</span>
+                <span>{featuredArticle.category}</span>
+              </>
+            )}
+          </div>
+          <p class="feature-summary">{featuredArticle.summary}</p>
+          <div class="feature-cta-row">
+            <a href={articleHref(featuredArticle.date, featuredArticle.id)} class="cta-primary">
+              <span>{featuredArticle.type === 'parable' ? '开始阅读 · 读后揭晓' : '展开双语全文'}</span>
+              <Icon name="arrow-right" size={15} />
+            </a>
+            <ActionButtons
+              itemKey={`article:${featuredArticle.id}`}
+              saveKind="article"
+              title={featuredArticle.title}
+              url={articleHref(featuredArticle.date, featuredArticle.id)}
+              meta={`${featuredArticle.type === 'parable' ? '概念寓言' : featuredArticle.source} · ${featuredArticle.date}`}
+              targetCardId={`feature-${featuredArticle.id}`}
+            />
+          </div>
+        </div>
+
+        <div>
+          {featuredArticle.type === 'essay' && featuredArticle.brief ? (
+            <BriefBox brief={featuredArticle.brief} />
+          ) : (
+            <aside class="parable-teaser-box">
+              <div class="parable-teaser-title">
+                <Icon name="lock" size={15} />
+                <span>先读故事，再拆概念盲盒</span>
+              </div>
+              <p class="parable-teaser-text">
+                首页刻意隐藏了本篇对应的学科与概念名称。花 {featuredArticle.readMinutes} 分钟读完故事后，正文末尾可以一键揭晓概念中英名、核心机制与映射边界。
+              </p>
+              {featuredArticle.parableMeta && (
+                <div class="parable-meta-tags">
+                  <span class="meta-pill">视角：{featuredArticle.parableMeta.perspective}</span>
+                  <span class="meta-pill">世界观：{featuredArticle.parableMeta.worldSetting}</span>
+                  <span class="meta-pill">双语对照</span>
+                </div>
+              )}
+            </aside>
+          )}
+        </div>
+      </div>
+    ) : null}
+  </section>
+
+  <!-- Dual-Column Radar -->
+  <section class="radar-section" aria-label="前沿与开源雷达">
+    <div class="radar-grid">
+      <!-- Left: Frontier Radar -->
+      <div class="radar-col-left">
+        <div class="section-bar">
+          <h2 class="section-heading">
+            <span>前沿雷达</span>
+            <span class="sub">Audio AI &amp; Agent</span>
+          </h2>
+          <span class="kicker tech">{edition.frontierRadar.length} 条 · 1 分钟</span>
+        </div>
+        <div class="frontier-list">
+          {edition.frontierRadar.map((item, idx) => (
+            <article class="frontier-item" id={`frontier-${item.id}`} data-item-card>
+              <div class="frontier-head">
+                <div class="frontier-meta">
+                  <span class="frontier-num">{String(idx + 1).padStart(2, '0')}</span>
+                  <span class="domain-tag">{item.domain}</span>
+                  {item.worthDeepDive === 'high' && <span class="dive-badge">值得深挖</span>}
+                </div>
+                <ActionButtons
+                  itemKey={`frontier:${item.id}`}
+                  saveKind="frontier"
+                  title={item.title}
+                  url={item.url}
+                  meta={`${item.domain} · ${item.date}`}
+                  targetCardId={`frontier-${item.id}`}
+                  compact
+                />
+              </div>
+              <h3 class="frontier-title">
+                <a href={item.url} target="_blank" rel="noopener noreferrer">
+                  {item.title}
+                </a>
+              </h3>
+              <div class="frontier-lines">
+                <p><span class="lbl">问题</span>{item.problem}</p>
+                <p><span class="lbl">亮点</span>{item.highlight}</p>
+                <p class="verdict"><span class="lbl">判断</span>{item.verdict}</p>
+              </div>
+              <div class="frontier-footer">
+                <span>{item.source}</span>
+                <a href={item.url} target="_blank" rel="noopener noreferrer" class="inline-ext">
+                  <span>直达来源</span>
+                  <Icon name="external" size={12} />
+                </a>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      <!-- Right: OSS Radar -->
+      <div class="radar-col-right">
+        <div class="section-bar">
+          <h2 class="section-heading">
+            <span>开源雷达</span>
+            <span class="sub">GitHub 精选去重</span>
+          </h2>
+          <span class="kicker muted">{edition.ossRadar.length} 个项目</span>
+        </div>
+        <div class="oss-list">
+          {edition.ossRadar.map((repo) => {
+            const safeId = repo.repo.replace(/[^a-zA-Z0-9-]/g, '-');
+            return (
+              <article class="oss-item" id={`oss-${safeId}`} data-item-card>
+                <div class="oss-top">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <a href={repo.url} target="_blank" rel="noopener noreferrer" class="oss-repo">
+                      {repo.repo}
+                    </a>
+                    {repo.isNew && <span class="new-badge">新上榜</span>}
+                  </div>
+                  <ActionButtons
+                    itemKey={`oss:${repo.repo}`}
+                    saveKind="oss"
+                    title={repo.repo}
+                    url={repo.url}
+                    meta={`${repo.lang} · ${repo.stars} · ${edition.date}`}
+                    targetCardId={`oss-${safeId}`}
+                    compact
+                  />
+                </div>
+                <p class="oss-desc">{repo.desc}</p>
+                <div class="oss-stats">
+                  <div class="oss-metrics">
+                    <span class="lang-chip">
+                      <span class="lang-dot" style={`background:${repo.langColor}`}></span>
+                      {repo.lang}
+                    </span>
+                    <span style="display:inline-flex;align-items:center;gap:3px;">
+                      <Icon name="star" size={11} />
+                      {repo.stars}
+                    </span>
+                    <span class="today-delta">{repo.todayStars}</span>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Latest Deep Research Desk Strip -->
+  <section class="desk-section" aria-label="案头研报">
+    <div class="section-bar">
+      <h2 class="section-heading">
+        <span>案头研报</span>
+        <span class="sub">Deep Research 最新归档</span>
+      </h2>
+      <a href={withBase('/research/')} class="section-more">
+        <span>查看全部研报</span>
+        <Icon name="arrow-right" size={13} />
+      </a>
+    </div>
+    <div class="desk-grid">
+      {latestResearch.slice(0, 3).map((r) => (
+        <a
+          href={withBase(r.file)}
+          class="desk-card"
+          target={/^https?:\/\//.test(r.file) ? '_blank' : undefined}
+          rel={/^https?:\/\//.test(r.file) ? 'noopener noreferrer' : undefined}
+        >
+          <div class="desk-card-meta">
+            <span>{r.kind === 'study' ? '学习专题' : '深度调研'}</span>
+            <span>{r.date}</span>
+          </div>
+          <h3 class="desk-card-title">{r.title}</h3>
+          <p class="desk-card-desc">{r.description}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+</main>
+
+<Footer />

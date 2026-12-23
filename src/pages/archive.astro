@@ -1,0 +1,327 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Masthead from '../components/Masthead.astro';
+import Footer from '../components/Footer.astro';
+import Icon from '../components/Icon.astro';
+import { getLegacyStats, getLegacyTrendingIndex } from '../lib/content';
+import { withBase } from '../lib/url';
+
+const stats = getLegacyStats() as {
+  rawArticleCount?: number;
+  cleanedArticleCount?: number;
+  duplicateUrlsRemoved?: number;
+  rawUniqueCategoryCount?: number;
+  canonicalCategoryCount?: number;
+  redundantContentBytesRemoved?: number;
+  months?: string[];
+};
+const trendingIndex = getLegacyTrendingIndex();
+const removedMb = stats.redundantContentBytesRemoved
+  ? (stats.redundantContentBytesRemoved / 1024 / 1024).toFixed(2)
+  : '0';
+---
+
+<BaseLayout title="历史资料库 | 晨纸 · Daily Folio">
+  <Masthead active="archive" />
+
+  <main class="container">
+    <div class="page-hero">
+      <div class="kicker muted">ISOLATED LEGACY ARCHIVE</div>
+      <h1 class="page-title">历史资料库</h1>
+      <p class="page-lead">
+        与新版每日刊完全隔离的历史归档（2026 年初至 2026-12）。按需按月分片加载，不污染首页，也不拖慢构建。
+      </p>
+    </div>
+
+    <div class="legacy-notice">
+      已从旧库只读清洗：{stats.rawArticleCount ?? 0} 篇 → <strong>{stats.cleanedArticleCount ?? 0} 篇</strong>
+      （去重 {stats.duplicateUrlsRemoved ?? 0} 组重复 URL、剔除 {removedMb} MB 冗余正文、{stats.rawUniqueCategoryCount ?? 0} 个碎片分类收敛为 {stats.canonicalCategoryCount ?? 0} 类）；历史 Trending 共 <strong>{trendingIndex.totalDays} 天</strong>。
+    </div>
+
+    <div class="tab-bar" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="articles" role="tab" aria-selected="true">
+        历史文章
+      </button>
+      <button type="button" class="tab-btn" data-tab="trending" role="tab" aria-selected="false">
+        历史 Trending
+      </button>
+    </div>
+
+    <!-- Tab 1: Articles (Default Active!) -->
+    <section class="tab-panel active" id="panel-articles">
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon"><Icon name="search" size={14} /></span>
+          <input type="search" id="arch-search" class="search-input" placeholder="搜索标题、作者、摘要..." />
+        </div>
+        <div class="filter-pills" id="arch-cats"></div>
+        <span class="result-count" id="arch-count">加载中...</span>
+      </div>
+      <div class="archive-grid" id="arch-grid"></div>
+      <div class="pagination" id="arch-pagination"></div>
+    </section>
+
+    <!-- Tab 2: Historical Trending -->
+    <section class="tab-panel" id="panel-trending">
+      <div class="toolbar">
+        <span style="font-size:13px;color:var(--ink-secondary);">按已知月份按需加载：</span>
+        <select id="trending-month-select" class="search-input" style="max-width:180px;padding-left:12px;">
+          {trendingIndex.months.map((m) => (
+            <option value={m.month}>{m.month}（{m.days} 天）</option>
+          ))}
+        </select>
+        <span class="result-count" id="trending-status"></span>
+      </div>
+      <div id="trending-root"></div>
+    </section>
+  </main>
+
+  <script
+    is:inline
+    define:vars={{
+      legacyIndexUrl: withBase('/api/legacy/index.json'),
+      legacyReadBase: withBase('/archive/read/'),
+      trendingBase: withBase('/api/legacy/trending/'),
+    }}
+  >
+    (function () {
+      var allArticles = [];
+      var activeCat = '全部';
+      var searchQuery = '';
+      var currentPage = 1;
+      var PAGE_SIZE = 24;
+      var trendingLoaded = false;
+
+      function esc(s) {
+        var d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+      }
+
+      function getFiltered() {
+        return allArticles.filter(function (a) {
+          if (activeCat !== '全部' && a.category !== activeCat) return false;
+          if (searchQuery) {
+            var q = searchQuery;
+            var hit =
+              (a.title || '').toLowerCase().indexOf(q) !== -1 ||
+              (a.author || '').toLowerCase().indexOf(q) !== -1 ||
+              (a.summary || '').toLowerCase().indexOf(q) !== -1 ||
+              (a.source || '').toLowerCase().indexOf(q) !== -1;
+            if (!hit) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderPagination(total) {
+        var totalPages = Math.ceil(total / PAGE_SIZE);
+        var el = document.getElementById('arch-pagination');
+        el.innerHTML = '';
+        if (totalPages <= 1) return;
+
+        function addBtn(label, page, active, disabled) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'page-btn' + (active ? ' active' : '');
+          btn.textContent = label;
+          btn.disabled = Boolean(disabled);
+          if (!disabled && !active) {
+            btn.addEventListener('click', function () {
+              currentPage = page;
+              renderArticles();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+          }
+          el.appendChild(btn);
+        }
+
+        addBtn('←', currentPage - 1, false, currentPage <= 1);
+        var start = Math.max(1, currentPage - 2);
+        var end = Math.min(totalPages, currentPage + 2);
+        if (start > 1) addBtn('1', 1, false, false);
+        for (var p = start; p <= end; p++) addBtn(String(p), p, p === currentPage, false);
+        if (end < totalPages) addBtn(String(totalPages), totalPages, false, false);
+        addBtn('→', currentPage + 1, false, currentPage >= totalPages);
+      }
+
+      function renderArticles() {
+        var filtered = getFiltered();
+        var totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        var slice = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+        document.getElementById('arch-count').textContent =
+          filtered.length + ' / ' + allArticles.length + ' 篇';
+
+        var grid = document.getElementById('arch-grid');
+        if (!slice.length) {
+          grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">没有匹配的历史文章。</div>';
+          document.getElementById('arch-pagination').innerHTML = '';
+          return;
+        }
+
+        var html = '';
+        slice.forEach(function (a) {
+          var href =
+            legacyReadBase +
+            '?m=' +
+            encodeURIComponent(a.month) +
+            '&id=' +
+            encodeURIComponent(a.id);
+          html += '<a class="archive-card" href="' + href + '">';
+          html += '<div class="archive-card-meta">';
+          html += '<span class="tag-mini">' + esc(a.category) + '</span>';
+          html += '<span>' + esc(a.date) + '</span>';
+          if (a.hasEnglish && a.aligned) html += '<span>双语</span>';
+          else if (!a.aligned && a.hasEnglish) html += '<span>段数待核</span>';
+          html += '</div>';
+          html += '<h3 class="archive-card-title">' + esc(a.title) + '</h3>';
+          html += '<p class="archive-card-summary">' + esc(a.summary || '') + '</p>';
+          html += '<div class="archive-card-foot">';
+          html += '<span>' + esc(a.author || '') + '</span>';
+          html += '<span>' + esc(a.source || '') + ' · ' + esc(a.readMinutes || 3) + ' 分钟</span>';
+          html += '</div></a>';
+        });
+        grid.innerHTML = html;
+        renderPagination(filtered.length);
+      }
+
+      function initCategories(list) {
+        var counts = {};
+        list.forEach(function (a) {
+          counts[a.category] = (counts[a.category] || 0) + 1;
+        });
+        var cats = ['全部'].concat(
+          Object.keys(counts).sort(function (a, b) {
+            return counts[b] - counts[a];
+          })
+        );
+        var wrap = document.getElementById('arch-cats');
+        cats.forEach(function (cat) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'filter-pill' + (cat === '全部' ? ' active' : '');
+          btn.textContent = cat === '全部' ? '全部' : cat + ' ' + counts[cat];
+          btn.addEventListener('click', function () {
+            activeCat = cat;
+            currentPage = 1; // Always reset pagination on filter change
+            wrap.querySelectorAll('.filter-pill').forEach(function (b) {
+              b.classList.toggle('active', b === btn);
+            });
+            renderArticles();
+          });
+          wrap.appendChild(btn);
+        });
+      }
+
+      function loadTrendingMonth(month) {
+        var root = document.getElementById('trending-root');
+        var status = document.getElementById('trending-status');
+        status.textContent = '加载中...';
+        fetch(trendingBase + encodeURIComponent(month) + '.json')
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(function (days) {
+            trendingLoaded = true;
+            status.textContent = days.length + ' 天快照';
+            if (!days.length) {
+              root.innerHTML = '<div class="empty-state">该月无数据。</div>';
+              return;
+            }
+            var html = '';
+            days.forEach(function (d) {
+              html += '<div class="trending-day">';
+              html +=
+                '<div class="trending-day-head"><span>' +
+                esc(d.date) +
+                '</span><span class="tag-mini">' +
+                d.trending.length +
+                ' 个仓库</span></div>';
+              html += '<div class="trending-day-grid">';
+              d.trending.forEach(function (t) {
+                html +=
+                  '<a class="trending-mini" href="' +
+                  esc(t.url) +
+                  '" target="_blank" rel="noopener noreferrer">';
+                html +=
+                  '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">';
+                html += '<span class="oss-repo" style="font-size:12.5px;">' + esc(t.repo) + '</span>';
+                html +=
+                  '<span class="today-delta" style="font-family:var(--font-mono);font-size:11px;">' +
+                  esc(t.todayStars) +
+                  '</span></div>';
+                html +=
+                  '<p class="oss-desc" style="font-size:12px;margin-bottom:0;">' +
+                  esc(t.desc) +
+                  '</p>';
+                html += '</a>';
+              });
+              html += '</div></div>';
+            });
+            root.innerHTML = html;
+          })
+          .catch(function () {
+            status.textContent = '加载失败';
+            root.innerHTML = '<div class="empty-state">无法读取该月 Trending 快照。</div>';
+          });
+      }
+
+      // Tabs (articles default active; honor #trending hash)
+      var tabBtns = document.querySelectorAll('.tab-btn');
+      function switchTab(tab) {
+        tabBtns.forEach(function (b) {
+          var on = b.getAttribute('data-tab') === tab;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('.tab-panel').forEach(function (p) {
+          p.classList.toggle('active', p.id === 'panel-' + tab);
+        });
+        if (tab === 'trending' && !trendingLoaded) {
+          var sel = document.getElementById('trending-month-select');
+          if (sel && sel.value) loadTrendingMonth(sel.value);
+        }
+      }
+
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var t = btn.getAttribute('data-tab');
+          history.replaceState(null, '', '#' + t);
+          switchTab(t);
+        });
+      });
+
+      document.getElementById('trending-month-select').addEventListener('change', function (e) {
+        loadTrendingMonth(e.target.value);
+      });
+
+      // Live search: reset page to 1 and NEVER call scrollIntoView!
+      document.getElementById('arch-search').addEventListener('input', function (e) {
+        searchQuery = (e.target.value || '').trim().toLowerCase();
+        currentPage = 1;
+        renderArticles();
+      });
+
+      fetch(legacyIndexUrl)
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          allArticles = Array.isArray(data) ? data : [];
+          initCategories(allArticles);
+          renderArticles();
+          if (location.hash === '#trending') switchTab('trending');
+        })
+        .catch(function () {
+          document.getElementById('arch-count').textContent = '加载失败';
+          document.getElementById('arch-grid').innerHTML =
+            '<div class="empty-state" style="grid-column:1/-1;">无法加载历史文章索引。</div>';
+        });
+    })();
+  </script>
+
+  <Footer />
+</BaseLayout>
