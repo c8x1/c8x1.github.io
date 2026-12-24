@@ -155,6 +155,21 @@ import Icon from '../components/Icon.astro';
         window.FolioSync.deleteIdea(btn.getAttribute('data-idea-del')).then(renderIdeas);
       });
 
+      function normalizeSavedUrl(raw) {
+        if (!raw) return '#';
+        if (/^https?:\/\//i.test(raw)) return raw;
+        var mRead = raw.match(/\/read\/\d{4}\/\d{2}\/([^/]+)\/?$/);
+        if (mRead) return '/read/?slug=' + encodeURIComponent(mRead[1]);
+        var mEd = raw.match(/\/edition\/(\d{4}-\d{2}-\d{2})\/?$/);
+        if (mEd) return '/edition/?date=' + encodeURIComponent(mEd[1]);
+        if (raw.indexOf('/archive/read/') !== -1 && raw.indexOf('id=') !== -1 && raw.indexOf('slug=') === -1) {
+          var q = raw.split('?')[1] || '';
+          var p = new URLSearchParams(q);
+          if (p.get('id')) return '/archive/read/?slug=' + encodeURIComponent(p.get('id'));
+        }
+        return raw;
+      }
+
       function render() {
         var root = document.getElementById('saved-root');
         var totalEl = document.getElementById('saved-total');
@@ -183,12 +198,13 @@ import Icon from '../components/Icon.astro';
           html += '<section class="saved-group">';
           html += '<h2 class="month-heading">' + esc(KIND_LABELS[k] || k) + ' · ' + groups[k].length + ' 项</h2>';
           groups[k].forEach(function (it) {
-            var isExt = /^https?:\/\//i.test(it.url || '');
+            var href = normalizeSavedUrl(it.url || '#');
+            var isExt = /^https?:\/\//i.test(href);
             html += '<div class="saved-row">';
             html += '<div>';
             html +=
               '<a class="saved-row-title" href="' +
-              esc(it.url || '#') +
+              esc(href) +
               '"' +
               (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') +
               '>' +
@@ -219,6 +235,9 @@ import Icon from '../components/Icon.astro';
         delete st.saved[key];
         window.FolioState.save(st);
         window.FolioState.sync();
+        if (window.FolioSync && window.FolioSync.isLoggedIn()) {
+          window.FolioSync.removeSavedRemote(key);
+        }
         render();
       });
 
@@ -241,6 +260,9 @@ import Icon from '../components/Icon.astro';
         st.saved = {};
         window.FolioState.save(st);
         window.FolioState.sync();
+        if (window.FolioSync && window.FolioSync.isLoggedIn()) {
+          window.FolioSync.clearSavedRemote();
+        }
         render();
       });
 

@@ -20,7 +20,7 @@ const baseUrl = import.meta.env.BASE_URL || '/';
 ---
 
 <!doctype html>
-<html lang="zh-CN" data-base={baseUrl}>
+<html lang="zh-CN" data-base={baseUrl} data-default-pb={import.meta.env.PUBLIC_PB_URL || ''}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -31,7 +31,6 @@ const baseUrl = import.meta.env.BASE_URL || '/';
     <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
     <link rel="manifest" href={withBase('/manifest.webmanifest')} />
-    <link rel="alternate" type="application/rss+xml" title="晨纸 · Daily Folio RSS" href={withBase('/feed.xml')} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -64,12 +63,12 @@ const baseUrl = import.meta.env.BASE_URL || '/';
         </div>
         <div id="sync-login-view">
           <p class="sync-modal-desc">
-            连接你的私人 PocketBase 服务器后，网页与未来手机 App 将双向同步已读、收藏与灵感队列。不登录仍可完整浏览静态站。
+            连接你的私人 PocketBase 后端后，实时读取今日刊、往期归档与历史资料库，并与手机端双向同步已读、收藏与灵感队列。
           </p>
           <form id="sync-login-form" class="sync-form">
             <label>
               <span>服务器地址</span>
-              <input type="url" id="sync-pb-url" class="search-input" placeholder="http://127.0.0.1:8090" required />
+              <input type="url" id="sync-pb-url" class="search-input" placeholder="https://your-pocketbase-host" required />
             </label>
             <label>
               <span>读者邮箱</span>
@@ -95,5 +94,6 @@ const baseUrl = import.meta.env.BASE_URL || '/';
     </div>
     <script is:inline src={withBase('/folio-client.js')}></script>
     <script is:inline src={withBase('/folio-sync.js')}></script>
+    <script is:inline src={withBase('/folio-app.js')}></script>
   </body>
 </html>

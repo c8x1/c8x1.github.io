@@ -8,15 +8,14 @@ import { withBase } from '../../lib/url';
 
 <BaseLayout title="历史文章阅读 | 晨纸 · Daily Folio" isReader={true} hasEn={true}>
   <Masthead compact={true} />
-
   <main class="container reader-shell">
-    <div class="reader-toolbar">
+    <div class="reader-toolbar" id="reader-toolbar" style="display:none;">
       <a href={withBase('/archive/')} class="pager-link">
         <Icon name="arrow-left" size={13} />
         <span>返回历史资料库</span>
       </a>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div class="segmented" id="legacy-lang-group" role="group" aria-label="双语模式">
+        <div class="segmented" id="reader-lang-group" role="group" aria-label="双语模式">
           <button type="button" class="seg-btn active" data-lang-mode="cn" aria-pressed="true">仅中文</button>
           <button type="button" class="seg-btn" data-lang-mode="bilingual" aria-pressed="false">双语对照</button>
         </div>
@@ -27,151 +26,9 @@ import { withBase } from '../../lib/url';
         <div id="legacy-save-slot"></div>
       </div>
     </div>
-
-    <article class="reader-container" id="legacy-article-root">
-      <div class="empty-state">正在按月加载历史文章...</div>
+    <article class="reader-container" id="folio-page-root" data-folio-page="archive-read">
+      <div class="shell-loading">正在初始化历史阅读器...</div>
     </article>
   </main>
-
-  <script
-    is:inline
-    define:vars={{
-      legacyApiBase: withBase('/api/legacy/'),
-    }}
-  >
-    (function () {
-      var params = new URLSearchParams(location.search);
-      var month = params.get('m') || '';
-      var id = params.get('id') || '';
-      var root = document.getElementById('legacy-article-root');
-
-      function esc(s) {
-        var d = document.createElement('div');
-        d.textContent = s == null ? '' : String(s);
-        return d.innerHTML;
-      }
-
-      if (!/^\d{4}-\d{2}$/.test(month) || !id) {
-        root.innerHTML = '<div class="empty-state">缺少文章参数，请从历史资料库点击进入。</div>';
-        return;
-      }
-
-      fetch(legacyApiBase + encodeURIComponent(month) + '.json')
-        .then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.json();
-        })
-        .then(function (list) {
-          var art = (list || []).find(function (x) {
-            return x.id === id;
-          });
-          if (!art) {
-            root.innerHTML = '<div class="empty-state">未找到该历史文章。</div>';
-            return;
-          }
-
-          document.title = art.title + ' | 历史资料库 · 晨纸';
-          var paras = art.paragraphs || [];
-          var hasEn = paras.some(function (p) {
-            return (p.en || '').trim().length > 0;
-          });
-          document.body.setAttribute('data-has-en', hasEn ? 'true' : 'false');
-          if (!hasEn) {
-            document.getElementById('legacy-lang-group').style.display = 'none';
-            document.body.classList.remove('mode-bilingual');
-          }
-
-          // Detect trailing parable note so even legacy parables get spoiler protection!
-          var bodyParas = paras;
-          var notePara = null;
-          if (art.isParable && paras.length >= 2) {
-            var last = paras[paras.length - 1];
-            if (/^\s*注解[：:]/.test(last.cn || '') || /^\s*Note:/i.test(last.en || '')) {
-              notePara = last;
-              bodyParas = paras.slice(0, -1);
-            }
-          }
-
-          var html = '<header class="article-head">';
-          html +=
-            '<div class="kicker muted"><span>历史归档 · ' +
-            esc(art.category) +
-            '</span><span>·</span><span>' +
-            esc(art.readMinutes || 3) +
-            ' 分钟阅读</span></div>';
-          html += '<h1 class="article-title">' + esc(art.title) + '</h1>';
-          if (art.subtitle && !art.isParable) {
-            html += '<p class="article-subtitle">' + esc(art.subtitle) + '</p>';
-          }
-          html +=
-            '<div class="article-byline"><span>' +
-            esc(art.author) +
-            '</span><span>·</span><span>' +
-            esc(art.source) +
-            '</span><span>·</span><span>' +
-            esc(art.date) +
-            '</span>';
-          if (art.originalUrl) {
-            html +=
-              '<span>·</span><a class="inline-ext" href="' +
-              esc(art.originalUrl) +
-              '" target="_blank" rel="noopener noreferrer">原文链接 ↗</a>';
-          }
-          html += '</div></header>';
-
-          if (hasEn && !art.aligned) {
-            html +=
-              '<div class="legacy-notice">提示：这篇旧库文章的中英段落数不完全一致，已保留原始数据供查阅。</div>';
-          }
-
-          html += '<div class="article-body">';
-          bodyParas.forEach(function (p) {
-            html += '<div class="para-pair">';
-            html += '<div class="para-cn"><p>' + esc(p.cn || '').replace(/\n/g, '<br />') + '</p></div>';
-            if (hasEn) {
-              html += '<div class="para-en"><p>' + esc(p.en || '').replace(/\n/g, '<br />') + '</p></div>';
-            }
-            html += '</div>';
-          });
-          html += '</div>';
-
-          if (notePara) {
-            html += '<section class="parable-reveal">';
-            html += '<div class="reveal-sealed">';
-            html += '<div class="kicker muted" style="justify-content:center;">谜底已密封</div>';
-            html += '<p class="reveal-prompt">历史寓言：读完故事后点击揭晓注解与概念。</p>';
-            html +=
-              '<button type="button" class="reveal-btn" data-reveal-toggle aria-expanded="false">揭晓注解</button>';
-            html += '</div>';
-            html += '<div class="reveal-content">';
-            html += '<p class="reveal-note-cn">' + esc(notePara.cn || '') + '</p>';
-            if (notePara.en) {
-              html += '<p class="reveal-note-en">' + esc(notePara.en) + '</p>';
-            }
-            html += '</div></section>';
-          }
-
-          root.innerHTML = html;
-
-          // Mount save button in toolbar
-          var slot = document.getElementById('legacy-save-slot');
-          slot.innerHTML =
-            '<button type="button" class="chip-btn save-btn" data-save-key="legacy:' +
-            esc(art.id) +
-            '" data-save-kind="legacy" data-save-title="' +
-            esc(art.title) +
-            '" data-save-url="' +
-            esc(location.pathname + location.search) +
-            '" data-save-meta="历史归档 · ' +
-            esc(art.date) +
-            '" aria-pressed="false"><span data-label>收藏</span></button>';
-          if (window.FolioState) window.FolioState.sync();
-        })
-        .catch(function () {
-          root.innerHTML = '<div class="empty-state">加载历史文章失败，请稍后重试。</div>';
-        });
-    })();
-  </script>
-
   <Footer />
 </BaseLayout>

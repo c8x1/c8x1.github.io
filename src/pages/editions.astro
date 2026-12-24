@@ -2,92 +2,12 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Masthead from '../components/Masthead.astro';
 import Footer from '../components/Footer.astro';
-import { getAllEditions, getArticleBySlug } from '../lib/content';
-import { editionHref, formatIssueNo } from '../lib/url';
-
-const editions = getAllEditions();
-const byMonth = new Map<string, typeof editions>();
-for (const ed of editions) {
-  const m = ed.date.slice(0, 7);
-  if (!byMonth.has(m)) byMonth.set(m, []);
-  byMonth.get(m)!.push(ed);
-}
-
-const getFeaturedTitle = (ed: (typeof editions)[number]) => {
-  if (ed.featured.kind === 'sunday-digest') return ed.featured.title;
-  const art = getArticleBySlug(ed.featured.articleSlug);
-  return art ? art.title : ed.featured.articleSlug;
-};
-
-const cadenceName = (type: string) =>
-  type === 'essay' ? '双语精选' : type === 'parable' ? '概念寓言' : '周日复盘';
 ---
 
 <BaseLayout title="往期目录 | 晨纸 · Daily Folio">
   <Masthead active="editions" />
-
-  <main class="container">
-    <div class="page-hero">
-      <div class="kicker">EDITIONS INDEX</div>
-      <h1 class="page-title">往期目录</h1>
-      <p class="page-lead">
-        重启后的轻装每日刊归档（共 {editions.length} 期）。每期控制在 5 分钟内扫完，本地已读状态自动标记。
-      </p>
-    </div>
-
-    {editions.length === 0 ? (
-      <div class="empty-state">暂无往期内容。</div>
-    ) : (
-      [...byMonth.entries()].map(([month, items]) => (
-        <section class="month-group">
-          <h2 class="month-heading">{month} · {items.length} 期</h2>
-          <div>
-            {items.map((ed) => {
-              const readKey =
-                ed.featured.kind === 'sunday-digest'
-                  ? `edition:${ed.date}`
-                  : `article:${ed.featured.articleSlug}`;
-              return (
-                <a
-                  href={editionHref(ed.date)}
-                  class="edition-row"
-                  data-edition-read-key={readKey}
-                >
-                  <span class="edition-row-no">{formatIssueNo(ed.issueNumber)}</span>
-                  <span class="edition-row-date">{ed.date}</span>
-                  <div class="edition-row-main">
-                    <div class="edition-row-title">{getFeaturedTitle(ed)}</div>
-                    <div class="edition-row-sub">
-                      {cadenceName(ed.cadenceType)} · {ed.frontierRadar.length} 条前沿雷达 · {ed.ossRadar.length} 个开源项目
-                    </div>
-                  </div>
-                  <span class="tag-mini" data-status-pill>{cadenceName(ed.cadenceType)}</span>
-                </a>
-              );
-            })}
-          </div>
-        </section>
-      ))
-    )}
+  <main class="container" id="folio-page-root" data-folio-page="editions">
+    <div class="shell-loading">正在初始化往期目录...</div>
   </main>
-
-  <script is:inline>
-    (function () {
-      function sync() {
-        if (!window.FolioState) return;
-        var st = window.FolioState.load();
-        document.querySelectorAll('[data-edition-read-key]').forEach(function (row) {
-          var key = row.getAttribute('data-edition-read-key');
-          var isRead = Boolean(st.read[key]);
-          row.classList.toggle('is-read', isRead);
-          var pill = row.querySelector('[data-status-pill]');
-          if (pill && isRead) pill.textContent = '已读';
-        });
-      }
-      document.addEventListener('DOMContentLoaded', sync);
-      window.addEventListener('folio:state-change', sync);
-    })();
-  </script>
-
   <Footer />
 </BaseLayout>

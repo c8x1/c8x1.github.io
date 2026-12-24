@@ -1,11 +1,8 @@
 /**
- * Daily Folio — Optional PocketBase Cloud Sync & Idea Queue
- * Progressive enhancement: GitHub Pages static mode works 100% offline/unauthenticated.
- * When hosted via PocketBase pb_public (or user enters a PB_URL), enables:
- *   - Private reader login (JWT stored in localStorage)
- *   - Bidirectional reading_states sync (Web <-> Mobile App)
- *   - Dynamic latest-edition check (instant visibility without rebuild)
- *   - Reverse idea_queue (drop parable concepts / URLs / research topics for publisher)
+ * Daily Folio — PocketBase Client, Auth Session & Bidirectional Sync
+ * Thin-shell mode: all content collections and reading state live on PocketBase.
+ * Never hardcodes private server addresses or credentials in the public repo.
+ * Supports one-time hash bootstrap: https://c8x1.github.io/#pb=https://your-host
  */
 (function () {
   'use strict';
@@ -16,6 +13,10 @@
   let detectedSameOrigin = false;
   let stateRecordCache = {}; // itemKey -> pb record id
   let isSyncing = false;
+  let resolveReady;
+  const readyPromise = new Promise((resolve) => {
+    resolveReady = resolve;
+  });
 
   function loadAuth() {
     try {
@@ -37,11 +38,25 @@
     window.dispatchEvent(new CustomEvent('folio:sync-auth-change', { detail: auth }));
   }
 
+  function getDefaultPbUrl() {
+    const attr = document.documentElement.getAttribute('data-default-pb') || '';
+    return attr.trim().replace(/\/+$/, '');
+  }
+
   function getPbUrl() {
     try {
       const stored = localStorage.getItem(URL_KEY);
       if (stored) return stored.replace(/\/+$/, '');
     } catch {}
+    const def = getDefaultPbUrl();
+    if (def) return def;
+    if (detectedSameOrigin) return location.origin.replace(/\/+$/, '');
+    return '';
+  }
+
+  function getPrefillUrl() {
+    const cur = getPbUrl();
+    if (cur) return cur;
     if (detectedSameOrigin) return location.origin.replace(/\/+$/, '');
     return '';
   }
@@ -54,15 +69,38 @@
     } catch {}
   }
 
-  async function pbFetch(path, opts = {}) {
-    const base = getPbUrl();
-    if (!base) throw new Error('未配置 PocketBase 服务器地址');
+  function applyHashBootstrap() {
+    try {
+      const m = (location.hash || '').match(/^#pb=(.+)$/);
+      if (!m) return;
+      const decoded = decodeURIComponent(m[1]).trim().replace(/\/+$/, '');
+      if (/^https?:\/\/[^/\s]+/i.test(decoded)) {
+        setPbUrl(decoded);
+      }
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch {}
+  }
+
+  function assertAllowedOrigin(base) {
+    if (!base) throw new Error('请先填写 PocketBase 服务器地址');
+    if (location.protocol === 'https:' && /^http:\/\//i.test(base)) {
+      throw new Error('当前页面为 HTTPS，浏览器禁止请求 http:// 后端，请填写 https:// 地址。');
+    }
+  }
+
+  async function pbFetch(apiPath, opts = {}) {
+    const base = String(opts.baseUrl || getPbUrl()).replace(/\/+$/, '');
+    assertAllowedOrigin(base);
     const auth = loadAuth();
     const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
     if (opts.auth !== false && auth && auth.token) {
       headers.Authorization = `Bearer ${auth.token}`;
     }
-    const resp = await fetch(`${base}${path}`, Object.assign({}, opts, { headers }));
+    const fetchOpts = Object.assign({}, opts, { headers });
+    delete fetchOpts.baseUrl;
+    delete fetchOpts.auth;
+
+    const resp = await fetch(`${base}${apiPath}`, fetchOpts);
     if (resp.status === 204) return null;
     const text = await resp.text();
     let json = null;
@@ -85,7 +123,7 @@
       const dot = btn.querySelector('[data-sync-dot]');
       if (dot) dot.classList.toggle('on', Boolean(auth));
       const label = btn.querySelector('[data-sync-label]');
-      if (label) label.textContent = auth ? '已同步' : '云同步';
+      if (label) label.textContent = auth ? '已连接' : '登录';
     });
   }
 
@@ -100,7 +138,7 @@
     if (errEl) errEl.textContent = '';
 
     const auth = loadAuth();
-    if (urlInput) urlInput.value = getPbUrl() || (location.protocol.startsWith('http') ? location.origin : '');
+    if (urlInput) urlInput.value = getPrefillUrl();
     if (auth) {
       if (loginView) loginView.style.display = 'none';
       if (authedView) authedView.style.display = 'block';
@@ -121,6 +159,8 @@
 
   async function detectSameOrigin() {
     if (!location.protocol.startsWith('http')) return false;
+    if (/\.github\.io$/i.test(location.hostname)) return false;
+    if (getPbUrl()) return false;
     try {
       const r = await fetch(`${location.origin}/api/health`, { method: 'GET', cache: 'no-store' });
       if (!r.ok) return false;
@@ -134,23 +174,23 @@
   }
 
   async function login(url, identity, password) {
-    setPbUrl(url);
+    const cleanUrl = String(url || '').trim().replace(/\/+$/, '');
+    assertAllowedOrigin(cleanUrl);
     const res = await pbFetch('/api/collections/users/auth-with-password', {
       method: 'POST',
       auth: false,
+      baseUrl: cleanUrl,
       body: JSON.stringify({ identity, password }),
     });
+    setPbUrl(cleanUrl);
     saveAuth({ token: res.token, user: res.record });
     await syncReadingStates();
-    await checkLatestEdition();
     return res.record;
   }
 
   function logout() {
     stateRecordCache = {};
     saveAuth(null);
-    const banner = document.getElementById('folio-new-edition-banner');
-    if (banner) banner.remove();
   }
 
   async function fetchAllReadingStates() {
@@ -214,6 +254,40 @@
     }
   }
 
+  async function removeSavedRemote(itemKey) {
+    const auth = loadAuth();
+    if (!auth) return;
+    const st = window.FolioState ? window.FolioState.load() : { read: {}, saved: {} };
+    const rAt = st.read?.[itemKey] || '';
+    await upsertRemoteState(itemKey, {
+      title: '',
+      url: '',
+      meta: '',
+      isRead: Boolean(rAt),
+      isSaved: false,
+      readAt: rAt,
+      savedAt: '',
+    });
+  }
+
+  async function clearSavedRemote() {
+    const auth = loadAuth();
+    if (!auth) return;
+    try {
+      const remoteList = await fetchAllReadingStates();
+      for (const rec of remoteList) {
+        if (!rec.isSaved) continue;
+        stateRecordCache[rec.itemKey] = rec.id;
+        await pbFetch(`/api/collections/reading_states/records/${rec.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ isSaved: false, savedAt: '' }),
+        });
+      }
+    } catch (err) {
+      console.warn('Cloud clear saved failed:', err.message);
+    }
+  }
+
   async function syncReadingStates() {
     const auth = loadAuth();
     if (!auth || isSyncing || !window.FolioState) return;
@@ -237,7 +311,6 @@
         saved: Object.assign({}, local.saved || {}),
       };
 
-      // Merge remote -> local (cloud wins for known keys)
       remoteList.forEach((rec) => {
         if (rec.isRead) {
           merged.read[rec.itemKey] = rec.readAt || rec.updated?.slice(0, 10) || new Date().toISOString().slice(0, 10);
@@ -258,7 +331,6 @@
         }
       });
 
-      // Push local-only entries not yet present remotely
       const localOnlyKeys = new Set([
         ...Object.keys(local.read || {}),
         ...Object.keys(local.saved || {}),
@@ -278,7 +350,6 @@
         });
       }
 
-      // Persist merged state silently via folio-client.js without echoing back
       localStorage.setItem('folio_state_v1', JSON.stringify(merged));
       window.FolioState.sync();
       const badgeCount = Object.keys(merged.saved).length;
@@ -294,30 +365,6 @@
     } finally {
       isSyncing = false;
     }
-  }
-
-  async function checkLatestEdition() {
-    const auth = loadAuth();
-    const issuePill = document.querySelector('.edition-strip .issue-pill');
-    if (!auth || !issuePill) return;
-    try {
-      const res = await pbFetch('/api/collections/editions/records?sort=-date&perPage=1&fields=date,issueNumber,editorNote');
-      const latest = res.items?.[0];
-      if (!latest) return;
-      const curMatch = (issuePill.textContent || '').match(/\d+/);
-      const curIssue = curMatch ? Number(curMatch[0]) : 0;
-      if (latest.issueNumber > curIssue && !document.getElementById('folio-new-edition-banner')) {
-        const bar = document.createElement('div');
-        bar.id = 'folio-new-edition-banner';
-        bar.className = 'sync-banner';
-        const base = (document.documentElement.getAttribute('data-base') || '/').replace(/\/+$/, '');
-        bar.innerHTML =
-          `<span>数据库已收到更新刊期：<strong>No. ${String(latest.issueNumber).padStart(3, '0')} · ${latest.date}</strong></span>` +
-          `<a class="pager-link" href="${base}/edition/${latest.date}/">前往查看 →</a>`;
-        const main = document.querySelector('main.container');
-        if (main) main.prepend(bar);
-      }
-    } catch {}
   }
 
   async function listIdeas() {
@@ -348,7 +395,6 @@
   }
 
   function bindEvents() {
-    // Capture read/save clicks and push to PocketBase after folio-client.js updates localStorage
     document.addEventListener('click', (e) => {
       const toggleBtn = e.target.closest('[data-sync-toggle]');
       if (toggleBtn) {
@@ -419,23 +465,40 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeModal();
     });
+
+    window.addEventListener('hashchange', () => {
+      applyHashBootstrap();
+      const gateUrl = document.getElementById('gate-pb-url');
+      if (gateUrl) gateUrl.value = getPrefillUrl();
+      const modalUrl = document.getElementById('sync-pb-url');
+      if (modalUrl) modalUrl.value = getPrefillUrl();
+    });
   }
 
   async function init() {
+    applyHashBootstrap();
     await detectSameOrigin();
     updateSyncIndicators();
     bindEvents();
+    resolveReady();
     if (loadAuth() && getPbUrl()) {
       await syncReadingStates();
-      await checkLatestEdition();
     }
   }
 
   window.FolioSync = {
+    ready: readyPromise,
     isLoggedIn: () => Boolean(loadAuth()),
+    getUser: () => (loadAuth() ? loadAuth().user : null),
     getPbUrl,
+    getPrefillUrl,
+    pbFetch,
+    login,
+    logout,
     openModal,
     syncNow: syncReadingStates,
+    removeSavedRemote,
+    clearSavedRemote,
     listIdeas,
     addIdea,
     deleteIdea,

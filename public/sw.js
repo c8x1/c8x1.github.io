@@ -1,5 +1,19 @@
-const CACHE_NAME = 'daily-folio-v1';
-const CORE_PATHS = ['./', './editions/', './research/', './saved/', './archive/', './favicon.svg', './manifest.webmanifest'];
+const CACHE_NAME = 'daily-folio-shell-v2';
+const CORE_PATHS = [
+  './',
+  './edition/',
+  './read/',
+  './editions/',
+  './research/',
+  './saved/',
+  './archive/',
+  './archive/read/',
+  './folio-client.js',
+  './folio-sync.js',
+  './folio-app.js',
+  './favicon.svg',
+  './manifest.webmanifest',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -20,9 +34,16 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache PocketBase API responses in Service Worker
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_/')) return;
 
-  // Network-first for HTML and JSON APIs so new daily editions arrive promptly
-  const isFreshResource = req.headers.get('accept')?.includes('text/html') || url.pathname.includes('/api/');
+  // Network-first for HTML & shell JS so UI updates arrive promptly
+  const isFreshResource =
+    req.headers.get('accept')?.includes('text/html') ||
+    url.pathname.endsWith('/folio-app.js') ||
+    url.pathname.endsWith('/folio-sync.js') ||
+    url.pathname.endsWith('/folio-client.js');
+
   if (isFreshResource) {
     event.respondWith(
       fetch(req)

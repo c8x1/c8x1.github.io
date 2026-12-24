@@ -1,5 +1,5 @@
 /**
- * Daily Folio — Unified Client State & Progressive Enhancement
+ * Daily Folio — Unified Client State & Reader Controls
  * Manages theme, read/saved status (localStorage), bilingual preference,
  * font size, reading progress, and PWA service worker registration.
  */
@@ -89,11 +89,73 @@
     });
   }
 
+  function applyBilingual(mode) {
+    const body = document.body;
+    const hasEn = body.getAttribute('data-has-en') !== 'false';
+    const active = hasEn && mode === 'bilingual';
+    body.classList.toggle('mode-bilingual', active);
+    document.querySelectorAll('[data-lang-mode]').forEach((btn) => {
+      const m = btn.getAttribute('data-lang-mode');
+      const on = (active && m === 'bilingual') || (!active && m === 'cn');
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.classList.toggle('active', on);
+    });
+  }
+
+  function applyFontSize(size) {
+    document.body.classList.toggle('font-large', size === 'large');
+    document.querySelectorAll('[data-font-size]').forEach((btn) => {
+      const on = btn.getAttribute('data-font-size') === size;
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.classList.toggle('active', on);
+    });
+  }
+
+  function applyReaderPrefs(hasEn) {
+    const body = document.body;
+    if (typeof hasEn === 'boolean') {
+      body.setAttribute('data-has-en', hasEn ? 'true' : 'false');
+      const langGroup = document.getElementById('reader-lang-group');
+      if (langGroup) langGroup.style.display = hasEn ? '' : 'none';
+    }
+    let savedLang = 'cn';
+    try {
+      savedLang = localStorage.getItem(BILINGUAL_KEY) || 'cn';
+    } catch {}
+    applyBilingual(savedLang);
+
+    let savedSize = 'std';
+    try {
+      savedSize = localStorage.getItem(FONTSIZE_KEY) || 'std';
+    } catch {}
+    applyFontSize(savedSize);
+  }
+
   function initDelegatedActions() {
     document.addEventListener('click', (e) => {
       const themeBtn = e.target.closest('[data-theme-toggle]');
       if (themeBtn) {
         toggleTheme();
+        return;
+      }
+
+      const langBtn = e.target.closest('[data-lang-mode]');
+      if (langBtn) {
+        const mode = langBtn.getAttribute('data-lang-mode') || 'cn';
+        try {
+          localStorage.setItem(BILINGUAL_KEY, mode);
+        } catch {}
+        applyBilingual(mode);
+        return;
+      }
+
+      const sizeBtn = e.target.closest('[data-font-size]');
+      if (sizeBtn) {
+        const size = sizeBtn.getAttribute('data-font-size') || 'std';
+        try {
+          localStorage.setItem(FONTSIZE_KEY, size);
+        } catch {}
+        applyFontSize(size);
         return;
       }
 
@@ -140,89 +202,29 @@
     });
   }
 
-  function initReaderControls() {
-    const body = document.body;
-    const isReader = body.hasAttribute('data-reader');
-    if (!isReader) return;
-
-    // Single reading progress bar
+  function initReadingProgress() {
+    if (!document.body.hasAttribute('data-reader')) return;
     const bar = document.getElementById('reading-progress');
-    if (bar) {
-      let ticking = false;
-      const update = () => {
-        const top = window.scrollY || document.documentElement.scrollTop;
-        const max = document.documentElement.scrollHeight - window.innerHeight;
-        const pct = max > 0 ? Math.min(100, Math.max(0, (top / max) * 100)) : 0;
-        bar.style.width = `${pct}%`;
-        ticking = false;
-      };
-      window.addEventListener(
-        'scroll',
-        () => {
-          if (!ticking) {
-            requestAnimationFrame(update);
-            ticking = true;
-          }
-        },
-        { passive: true }
-      );
-      update();
-    }
-
-    // Bilingual toggle
-    const applyBilingual = (mode) => {
-      const hasEn = body.getAttribute('data-has-en') !== 'false';
-      const active = hasEn && mode === 'bilingual';
-      body.classList.toggle('mode-bilingual', active);
-      document.querySelectorAll('[data-lang-mode]').forEach((btn) => {
-        const m = btn.getAttribute('data-lang-mode');
-        const on = (active && m === 'bilingual') || (!active && m === 'cn');
-        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        btn.classList.toggle('active', on);
-      });
+    if (!bar) return;
+    let ticking = false;
+    const update = () => {
+      const top = window.scrollY || document.documentElement.scrollTop;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = max > 0 ? Math.min(100, Math.max(0, (top / max) * 100)) : 0;
+      bar.style.width = `${pct}%`;
+      ticking = false;
     };
-
-    let savedLang = 'cn';
-    try {
-      savedLang = localStorage.getItem(BILINGUAL_KEY) || 'cn';
-    } catch {}
-    applyBilingual(savedLang);
-
-    document.querySelectorAll('[data-lang-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const mode = btn.getAttribute('data-lang-mode') || 'cn';
-        try {
-          localStorage.setItem(BILINGUAL_KEY, mode);
-        } catch {}
-        applyBilingual(mode);
-      });
-    });
-
-    // Font size toggle
-    const applySize = (size) => {
-      body.classList.toggle('font-large', size === 'large');
-      document.querySelectorAll('[data-font-size]').forEach((btn) => {
-        const on = btn.getAttribute('data-font-size') === size;
-        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        btn.classList.toggle('active', on);
-      });
-    };
-
-    let savedSize = 'std';
-    try {
-      savedSize = localStorage.getItem(FONTSIZE_KEY) || 'std';
-    } catch {}
-    applySize(savedSize);
-
-    document.querySelectorAll('[data-font-size]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const size = btn.getAttribute('data-font-size') || 'std';
-        try {
-          localStorage.setItem(FONTSIZE_KEY, size);
-        } catch {}
-        applySize(size);
-      });
-    });
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          requestAnimationFrame(update);
+          ticking = true;
+        }
+      },
+      { passive: true }
+    );
+    update();
   }
 
   function registerSW() {
@@ -238,7 +240,10 @@
     updateSavedBadge(st);
     syncActionButtons(st);
     initDelegatedActions();
-    initReaderControls();
+    initReadingProgress();
+    if (document.body.hasAttribute('data-reader')) {
+      applyReaderPrefs();
+    }
     registerSW();
 
     window.FolioState = {
@@ -246,7 +251,19 @@
       save: saveState,
       sync: () => syncActionButtons(loadState()),
     };
+    window.FolioReader = {
+      apply: applyReaderPrefs,
+    };
   }
+
+  window.FolioState = {
+    load: loadState,
+    save: saveState,
+    sync: () => syncActionButtons(loadState()),
+  };
+  window.FolioReader = {
+    apply: applyReaderPrefs,
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

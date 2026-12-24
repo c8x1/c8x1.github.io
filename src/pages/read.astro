@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Masthead from '../components/Masthead.astro';
+import Footer from '../components/Footer.astro';
+import Icon from '../components/Icon.astro';
+import { withBase } from '../lib/url';
+---
+
+<BaseLayout title="正文阅读 | 晨纸 · Daily Folio" isReader={true} hasEn={true}>
+  <Masthead compact={true} />
+  <main class="container reader-shell">
+    <div class="reader-toolbar" id="reader-toolbar" style="display:none;">
+      <a href={withBase('/')} class="pager-link" id="reader-back-link">
+        <Icon name="arrow-left" size={13} />
+        <span>返回今日刊</span>
+      </a>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div class="segmented" id="reader-lang-group" role="group" aria-label="双语模式">
+          <button type="button" class="seg-btn active" data-lang-mode="cn" aria-pressed="true">仅中文</button>
+          <button type="button" class="seg-btn" data-lang-mode="bilingual" aria-pressed="false">双语对照</button>
+        </div>
+        <div class="segmented" role="group" aria-label="字号大小">
+          <button type="button" class="seg-btn active" data-font-size="std" aria-pressed="true">A</button>
+          <button type="button" class="seg-btn" data-font-size="large" aria-pressed="false">A+</button>
+        </div>
+        <div id="reader-action-slot"></div>
+      </div>
+    </div>
+    <article class="reader-container" id="folio-page-root" data-folio-page="read">
+      <div class="shell-loading">正在初始化阅读器...</div>
+    </article>
+    <nav class="reader-nav" id="reader-nav-root" aria-label="文章导航"></nav>
+  </main>
+  <Footer />
+</BaseLayout>
