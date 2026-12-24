@@ -68,19 +68,24 @@ const defaultPbUrl = import.meta.env.PUBLIC_PB_URL || 'https://8.136.217.90';
           </p>
           <form id="sync-login-form" class="sync-form">
             <label>
-              <span>服务器地址</span>
-              <input type="url" id="sync-pb-url" class="search-input" placeholder="https://your-pocketbase-host" required />
-            </label>
-            <label>
-              <span>读者邮箱</span>
-              <input type="email" id="sync-email" class="search-input" placeholder="reader@folio.local" required />
-            </label>
-            <label>
-              <span>密码</span>
-              <input type="password" id="sync-password" class="search-input" placeholder="••••••••" required />
+              <span>同步密码</span>
+              <input type="password" id="sync-password" class="search-input" placeholder="输入同步密码即可" autocomplete="current-password" required />
             </label>
             <div id="sync-error" class="sync-error"></div>
             <button type="submit" class="cta-primary" style="width:100%;justify-content:center;">登录并同步</button>
+            <details class="sync-advanced">
+              <summary>高级设置（服务器 / 账号）</summary>
+              <div class="sync-advanced-body">
+                <label>
+                  <span>服务器地址</span>
+                  <input type="url" id="sync-pb-url" class="search-input" placeholder="https://your-pocketbase-host" />
+                </label>
+                <label>
+                  <span>读者邮箱</span>
+                  <input type="email" id="sync-email" class="search-input" value="reader@folio.local" placeholder="reader@folio.local" autocomplete="username" />
+                </label>
+              </div>
+            </details>
           </form>
         </div>
         <div id="sync-authed-view" style="display:none;">

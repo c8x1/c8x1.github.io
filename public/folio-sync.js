@@ -9,6 +9,8 @@
 
   const URL_KEY = 'folio_pb_url';
   const AUTH_KEY = 'folio_pb_auth';
+  const EMAIL_KEY = 'folio_pb_email';
+  const DEFAULT_EMAIL = 'reader@folio.local';
 
   let detectedSameOrigin = false;
   let stateRecordCache = {}; // itemKey -> pb record id
@@ -127,11 +129,20 @@
     });
   }
 
+  function getSavedEmail() {
+    try {
+      const stored = localStorage.getItem(EMAIL_KEY);
+      if (stored) return stored.trim();
+    } catch {}
+    return DEFAULT_EMAIL;
+  }
+
   function openModal() {
     const modal = document.getElementById('folio-sync-modal');
     if (!modal) return;
     const urlInput = document.getElementById('sync-pb-url');
     const emailInput = document.getElementById('sync-email');
+    const passwordInput = document.getElementById('sync-password');
     const loginView = document.getElementById('sync-login-view');
     const authedView = document.getElementById('sync-authed-view');
     const errEl = document.getElementById('sync-error');
@@ -139,6 +150,7 @@
 
     const auth = loadAuth();
     if (urlInput) urlInput.value = getPrefillUrl();
+    if (emailInput) emailInput.value = getSavedEmail();
     if (auth) {
       if (loginView) loginView.style.display = 'none';
       if (authedView) authedView.style.display = 'block';
@@ -147,7 +159,10 @@
     } else {
       if (loginView) loginView.style.display = 'block';
       if (authedView) authedView.style.display = 'none';
-      if (emailInput && !emailInput.value) emailInput.focus();
+      if (passwordInput) {
+        passwordInput.value = '';
+        passwordInput.focus();
+      }
     }
     modal.hidden = false;
   }
@@ -203,6 +218,9 @@
       body: JSON.stringify({ identity, password }),
     });
     setPbUrl(cleanUrl);
+    try {
+      localStorage.setItem(EMAIL_KEY, String(identity || DEFAULT_EMAIL).trim());
+    } catch {}
     saveAuth({ token: res.token, user: res.record, refreshedAt: Date.now() });
     await syncReadingStates();
     return res.record;
@@ -453,8 +471,8 @@
         e.preventDefault();
         const errEl = document.getElementById('sync-error');
         const submitBtn = form.querySelector('button[type="submit"]');
-        const url = document.getElementById('sync-pb-url').value.trim();
-        const email = document.getElementById('sync-email').value.trim();
+        const url = document.getElementById('sync-pb-url').value.trim() || getPrefillUrl();
+        const email = document.getElementById('sync-email').value.trim() || DEFAULT_EMAIL;
         const password = document.getElementById('sync-password').value;
         errEl.textContent = '';
         submitBtn.disabled = true;
