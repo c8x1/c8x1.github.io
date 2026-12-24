@@ -5,17 +5,48 @@ import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 ---
 
-<BaseLayout title="收藏与稍后读 | 晨纸 · Daily Folio">
+<BaseLayout title="收藏与灵感队列 | 晨纸 · Daily Folio">
   <Masthead active="saved" />
 
   <main class="container">
     <div class="page-hero">
-      <div class="kicker">SAVED &amp; READING LIST</div>
-      <h1 class="page-title">收藏与稍后读</h1>
+      <div class="kicker">SAVED &amp; IDEA QUEUE</div>
+      <h1 class="page-title">收藏与灵感队列</h1>
       <p class="page-lead">
-        保存在当前浏览器的文章、前沿短讯、开源项目与研报。可随时导出 JSON 备份，未来也便于同步到移动端。
+        上方可随时把想看的概念、文章链接或研报选题丢进队列，供明天 AI 自动生产；下方管理当前浏览器及云端同步的收藏夹。
       </p>
     </div>
+
+    <!-- Reverse Idea Queue (PocketBase) -->
+    <section class="idea-box" aria-label="灵感队列">
+      <div class="section-bar" style="margin-bottom:14px;">
+        <h2 class="section-heading">
+          <span>灵感队列</span>
+          <span class="sub">投递给明天 AI</span>
+        </h2>
+        <button type="button" class="pager-link" id="idea-login-hint-btn" style="display:none;">登录云同步启用</button>
+      </div>
+
+      <div id="idea-logged-out" class="legacy-notice" style="margin-bottom:0;">
+        尚未连接 PocketBase 云同步。点击右上角「云同步」登录后，即可在手机或网页随时投递寓言概念、长文链接与 Deep Research 选题。
+      </div>
+
+      <div id="idea-logged-in" style="display:none;">
+        <form id="idea-form" class="idea-form">
+          <select id="idea-kind" class="search-input" style="max-width:150px;padding-left:10px;">
+            <option value="parable_concept">寓言概念</option>
+            <option value="essay_url">精选文章链接</option>
+            <option value="research_topic">研报选题</option>
+          </select>
+          <input type="text" id="idea-title" class="search-input" placeholder="英文概念名 / 文章标题 / 选题..." required />
+          <input type="text" id="idea-subtitle" class="search-input" style="max-width:180px;padding-left:12px;" placeholder="中文名 / 备注（可选）" />
+          <input type="url" id="idea-url" class="search-input" style="max-width:220px;padding-left:12px;" placeholder="链接 URL（可选）" />
+          <button type="submit" class="cta-primary" style="padding:8px 16px;">加入队列</button>
+        </form>
+        <div id="idea-feedback" class="edition-row-sub" style="margin:8px 0 12px;"></div>
+        <div id="idea-list"></div>
+      </div>
+    </section>
 
     <div class="toolbar">
       <button type="button" class="pager-link" id="export-saved-btn">
@@ -41,12 +72,88 @@ import Icon from '../components/Icon.astro';
         research: '案头研报 / 专题',
         legacy: '历史归档文章',
       };
+      var IDEA_LABELS = {
+        parable_concept: '寓言概念',
+        essay_url: '文章链接',
+        research_topic: '研报选题',
+      };
 
       function esc(s) {
         var d = document.createElement('div');
         d.textContent = s == null ? '' : String(s);
         return d.innerHTML;
       }
+
+      function renderIdeas() {
+        var loggedIn = window.FolioSync && window.FolioSync.isLoggedIn();
+        document.getElementById('idea-logged-out').style.display = loggedIn ? 'none' : 'block';
+        document.getElementById('idea-login-hint-btn').style.display = loggedIn ? 'none' : 'inline-flex';
+        document.getElementById('idea-logged-in').style.display = loggedIn ? 'block' : 'none';
+        if (!loggedIn) return;
+
+        window.FolioSync.listIdeas()
+          .then(function (items) {
+            var root = document.getElementById('idea-list');
+            if (!items.length) {
+              root.innerHTML = '<div class="edition-row-sub">队列暂时为空。</div>';
+              return;
+            }
+            var html = '';
+            items.forEach(function (it) {
+              html += '<div class="saved-row" style="padding:10px 0;">';
+              html += '<div>';
+              html +=
+                '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<span class="tag-mini">' + esc(IDEA_LABELS[it.kind] || it.kind) + '</span>' +
+                '<strong>' + esc(it.title) + '</strong>' +
+                (it.subtitle ? '<span class="edition-row-sub">' + esc(it.subtitle) + '</span>' : '') +
+                '<span class="tag-mini">' + esc(it.status === 'queued' ? '待生成' : it.status === 'consumed' ? '已使用' : '归档') + '</span>' +
+                '</div>';
+              if (it.url) {
+                html += '<div class="edition-row-sub"><a class="inline-ext" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(it.url) + '</a></div>';
+              }
+              html += '</div>';
+              html += '<button type="button" class="chip-btn" data-idea-del="' + esc(it.id) + '">删除</button>';
+              html += '</div>';
+            });
+            root.innerHTML = html;
+          })
+          .catch(function (err) {
+            document.getElementById('idea-list').innerHTML = '<div class="sync-error">读取失败：' + esc(err.message) + '</div>';
+          });
+      }
+
+      document.getElementById('idea-login-hint-btn').addEventListener('click', function () {
+        if (window.FolioSync) window.FolioSync.openModal();
+      });
+
+      document.getElementById('idea-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fb = document.getElementById('idea-feedback');
+        fb.textContent = '提交中...';
+        window.FolioSync.addIdea({
+          kind: document.getElementById('idea-kind').value,
+          title: document.getElementById('idea-title').value,
+          subtitle: document.getElementById('idea-subtitle').value,
+          url: document.getElementById('idea-url').value,
+        })
+          .then(function () {
+            document.getElementById('idea-title').value = '';
+            document.getElementById('idea-subtitle').value = '';
+            document.getElementById('idea-url').value = '';
+            fb.textContent = '已投递进云端队列。';
+            renderIdeas();
+          })
+          .catch(function (err) {
+            fb.textContent = '投递失败：' + err.message;
+          });
+      });
+
+      document.getElementById('idea-list').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-idea-del]');
+        if (!btn || !window.FolioSync) return;
+        window.FolioSync.deleteIdea(btn.getAttribute('data-idea-del')).then(renderIdeas);
+      });
 
       function render() {
         var root = document.getElementById('saved-root');
@@ -137,8 +244,12 @@ import Icon from '../components/Icon.astro';
         render();
       });
 
-      document.addEventListener('DOMContentLoaded', render);
+      document.addEventListener('DOMContentLoaded', function () {
+        render();
+        renderIdeas();
+      });
       window.addEventListener('folio:state-change', render);
+      window.addEventListener('folio:sync-auth-change', renderIdeas);
     })();
   </script>
 

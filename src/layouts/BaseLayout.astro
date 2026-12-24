@@ -55,6 +55,45 @@ const baseUrl = import.meta.env.BASE_URL || '/';
   <body data-reader={isReader ? '' : undefined} data-has-en={isReader ? String(hasEn) : undefined}>
     {isReader && <div class="reading-progress" id="reading-progress" aria-hidden="true"></div>}
     <slot />
+    <!-- PocketBase Cloud Sync Modal -->
+    <div id="folio-sync-modal" class="sync-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+      <div class="sync-modal">
+        <div class="sync-modal-head">
+          <h2 id="sync-modal-title" class="sync-modal-title">云同步 · PocketBase</h2>
+          <button type="button" class="chip-btn" data-sync-close aria-label="关闭">✕</button>
+        </div>
+        <div id="sync-login-view">
+          <p class="sync-modal-desc">
+            连接你的私人 PocketBase 服务器后，网页与未来手机 App 将双向同步已读、收藏与灵感队列。不登录仍可完整浏览静态站。
+          </p>
+          <form id="sync-login-form" class="sync-form">
+            <label>
+              <span>服务器地址</span>
+              <input type="url" id="sync-pb-url" class="search-input" placeholder="http://127.0.0.1:8090" required />
+            </label>
+            <label>
+              <span>读者邮箱</span>
+              <input type="email" id="sync-email" class="search-input" placeholder="reader@folio.local" required />
+            </label>
+            <label>
+              <span>密码</span>
+              <input type="password" id="sync-password" class="search-input" placeholder="••••••••" required />
+            </label>
+            <div id="sync-error" class="sync-error"></div>
+            <button type="submit" class="cta-primary" style="width:100%;justify-content:center;">登录并同步</button>
+          </form>
+        </div>
+        <div id="sync-authed-view" style="display:none;">
+          <p class="sync-modal-desc" id="sync-user-info"></p>
+          <p class="sync-status-msg" id="sync-status-msg">已连接云端数据库。</p>
+          <div style="display:flex;gap:10px;margin-top:16px;">
+            <button type="button" class="cta-primary" id="sync-now-btn" style="flex:1;justify-content:center;">立即同步</button>
+            <button type="button" class="pager-link" id="sync-logout-btn">退出登录</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <script is:inline src={withBase('/folio-client.js')}></script>
+    <script is:inline src={withBase('/folio-sync.js')}></script>
   </body>
 </html>
