@@ -48,9 +48,9 @@
       const stored = localStorage.getItem(URL_KEY);
       if (stored) return stored.replace(/\/+$/, '');
     } catch {}
+    if (detectedSameOrigin) return location.origin.replace(/\/+$/, '');
     const def = getDefaultPbUrl();
     if (def) return def;
-    if (detectedSameOrigin) return location.origin.replace(/\/+$/, '');
     return '';
   }
 
@@ -123,7 +123,7 @@
       const dot = btn.querySelector('[data-sync-dot]');
       if (dot) dot.classList.toggle('on', Boolean(auth));
       const label = btn.querySelector('[data-sync-label]');
-      if (label) label.textContent = auth ? '已连接' : '登录';
+      if (label) label.textContent = auth ? '已同步' : '云同步';
     });
   }
 
@@ -160,7 +160,9 @@
   async function detectSameOrigin() {
     if (!location.protocol.startsWith('http')) return false;
     if (/\.github\.io$/i.test(location.hostname)) return false;
-    if (getPbUrl()) return false;
+    try {
+      if (localStorage.getItem(URL_KEY)) return false;
+    } catch {}
     try {
       const r = await fetch(`${location.origin}/api/health`, { method: 'GET', cache: 'no-store' });
       if (!r.ok) return false;
@@ -173,6 +175,24 @@
     return false;
   }
 
+  async function refreshAuthIfNeeded() {
+    const auth = loadAuth();
+    if (!auth || !getPbUrl()) return;
+    const oneDayMs = 24 * 3600 * 1000;
+    if (auth.refreshedAt && Date.now() - auth.refreshedAt < oneDayMs) return;
+    try {
+      const res = await pbFetch('/api/collections/users/auth-refresh', { method: 'POST' });
+      if (res && res.token && res.record) {
+        try {
+          localStorage.setItem(
+            AUTH_KEY,
+            JSON.stringify({ token: res.token, user: res.record, refreshedAt: Date.now() })
+          );
+        } catch {}
+      }
+    } catch {}
+  }
+
   async function login(url, identity, password) {
     const cleanUrl = String(url || '').trim().replace(/\/+$/, '');
     assertAllowedOrigin(cleanUrl);
@@ -183,7 +203,7 @@
       body: JSON.stringify({ identity, password }),
     });
     setPbUrl(cleanUrl);
-    saveAuth({ token: res.token, user: res.record });
+    saveAuth({ token: res.token, user: res.record, refreshedAt: Date.now() });
     await syncReadingStates();
     return res.record;
   }
@@ -482,6 +502,7 @@
     bindEvents();
     resolveReady();
     if (loadAuth() && getPbUrl()) {
+      await refreshAuthIfNeeded();
       await syncReadingStates();
     }
   }

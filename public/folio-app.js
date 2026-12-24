@@ -327,7 +327,8 @@
     showLoading(root);
 
     const listRes = await window.FolioSync.pbFetch(
-      '/api/collections/editions/records?sort=-date&perPage=100&fields=id,date,issueNumber,weekday,cadenceType,estimatedMinutes,editorNote,featured'
+      '/api/collections/editions/records?sort=-date&perPage=100&fields=id,date,issueNumber,weekday,cadenceType,estimatedMinutes,editorNote,featured',
+      { auth: false }
     );
     const list = listRes.items || [];
     if (!list.length) {
@@ -347,8 +348,8 @@
     const isSunday = meta.featured && meta.featured.kind === 'sunday-digest';
 
     const [edition, researchRes] = await Promise.all([
-      window.FolioSync.pbFetch(`/api/collections/editions/records/${meta.id}?expand=featuredArticle`),
-      window.FolioSync.pbFetch(`/api/collections/research/records?sort=-date&perPage=${isSunday ? 200 : 3}`),
+      window.FolioSync.pbFetch(`/api/collections/editions/records/${meta.id}?expand=featuredArticle`, { auth: false }),
+      window.FolioSync.pbFetch(`/api/collections/research/records?sort=-date&perPage=${isSunday ? 200 : 3}`, { auth: false }),
     ]);
 
     const featuredArticle = edition.expand && edition.expand.featuredArticle ? edition.expand.featuredArticle : null;
@@ -622,8 +623,8 @@
     showLoading(root, '正在加载文章正文...');
     const safeFilter = encodeURIComponent(`slug="${slug.replace(/"/g, '\\"')}"`);
     const [artRes, listRes] = await Promise.all([
-      window.FolioSync.pbFetch(`/api/collections/articles/records?filter=${safeFilter}&perPage=1`),
-      window.FolioSync.pbFetch('/api/collections/articles/records?sort=-date&perPage=200&fields=slug,date,title'),
+      window.FolioSync.pbFetch(`/api/collections/articles/records?filter=${safeFilter}&perPage=1`, { auth: false }),
+      window.FolioSync.pbFetch('/api/collections/articles/records?sort=-date&perPage=200&fields=slug,date,title', { auth: false }),
     ]);
 
     const article = artRes.items && artRes.items[0];
@@ -741,7 +742,8 @@
   async function renderEditionsPage(root) {
     showLoading(root);
     const res = await window.FolioSync.pbFetch(
-      '/api/collections/editions/records?sort=-date&perPage=200&expand=featuredArticle&fields=id,date,issueNumber,weekday,cadenceType,featured,frontierRadar,ossRadar,expand.featuredArticle.title'
+      '/api/collections/editions/records?sort=-date&perPage=200&expand=featuredArticle&fields=id,date,issueNumber,weekday,cadenceType,featured,frontierRadar,ossRadar,expand.featuredArticle.title',
+      { auth: false }
     );
     const editions = res.items || [];
     const byMonth = new Map();
@@ -820,7 +822,7 @@
   /* ── Page 4: Deep Research & Study Desk ── */
   async function renderResearchPage(root) {
     showLoading(root);
-    const res = await window.FolioSync.pbFetch('/api/collections/research/records?sort=-date&perPage=200');
+    const res = await window.FolioSync.pbFetch('/api/collections/research/records?sort=-date&perPage=200', { auth: false });
     const items = res.items || [];
     const tagCounts = new Map();
     items.forEach((it) => {
@@ -941,11 +943,13 @@
     const allArticles = [];
     let page = 1;
     const trendingPromise = window.FolioSync.pbFetch(
-      '/api/collections/legacy_trending/records?sort=-month&perPage=50&fields=id,month,daysCount,reposCount'
+      '/api/collections/legacy_trending/records?sort=-month&perPage=50&fields=id,month,daysCount,reposCount',
+      { auth: false }
     );
     while (true) {
       const res = await window.FolioSync.pbFetch(
-        `/api/collections/legacy_articles/records?sort=-date&perPage=500&page=${page}&fields=id,slug,title,author,source,date,month,category,summary,readMinutes,isParable,hasEnglish,aligned`
+        `/api/collections/legacy_articles/records?sort=-date&perPage=500&page=${page}&fields=id,slug,title,author,source,date,month,category,summary,readMinutes,isParable,hasEnglish,aligned`,
+        { auth: false }
       );
       allArticles.push(...(res.items || []));
       if (page >= (res.totalPages || 1)) break;
@@ -1103,7 +1107,7 @@
       }
       status.textContent = '加载中...';
       try {
-        const rec = await window.FolioSync.pbFetch(`/api/collections/legacy_trending/records/${recId}`);
+        const rec = await window.FolioSync.pbFetch(`/api/collections/legacy_trending/records/${recId}`, { auth: false });
         trendingLoaded = true;
         const days = Array.isArray(rec.days) ? rec.days : [];
         status.textContent = `${days.length} 天快照`;
@@ -1187,7 +1191,7 @@
 
     showLoading(root, '正在加载历史文章正文...');
     const safeFilter = encodeURIComponent(`slug="${slug.replace(/"/g, '\\"')}"`);
-    const res = await window.FolioSync.pbFetch(`/api/collections/legacy_articles/records?filter=${safeFilter}&perPage=1`);
+    const res = await window.FolioSync.pbFetch(`/api/collections/legacy_articles/records?filter=${safeFilter}&perPage=1`, { auth: false });
     const art = res.items && res.items[0];
     if (!art) {
       root.innerHTML = '<div class="empty-state">未找到该历史文章。</div>';
@@ -1273,10 +1277,6 @@
     if (window.FolioSync && window.FolioSync.ready) {
       await window.FolioSync.ready;
     }
-    if (!window.FolioSync || !window.FolioSync.isLoggedIn()) {
-      renderLockGate(root);
-      return;
-    }
 
     const run = async () => {
       try {
@@ -1287,10 +1287,6 @@
         else if (pageType === 'archive') await renderArchivePage(root);
         else if (pageType === 'archive-read') await renderArchiveReadPage(root);
       } catch (err) {
-        if (!window.FolioSync.isLoggedIn()) {
-          renderLockGate(root);
-          return;
-        }
         showError(root, `数据加载失败：${err.message}`, run);
       }
     };
@@ -1300,7 +1296,10 @@
   function init() {
     bootCurrentPage();
     window.addEventListener('folio:sync-auth-change', () => {
-      bootCurrentPage();
+      const root = document.querySelector('[data-folio-page]');
+      if (root && root.querySelector('.shell-error')) {
+        bootCurrentPage();
+      }
     });
   }
 

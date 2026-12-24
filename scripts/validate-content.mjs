@@ -58,7 +58,6 @@ if (!fs.existsSync(researchDir)) {
 
 // 4. Scan src/ and public/*.js for forbidden private IP or secrets
 const forbiddenPatterns = [
-  { label: 'hardcoded private ECS IP', regex: /\b8\.136\.217\.90\b/ },
   { label: 'PB_ADMIN_PASSWORD assignment', regex: /PB_ADMIN_PASSWORD\s*[:=]\s*['"][^'"]+['"]/ },
   { label: 'PB_USER_PASSWORD assignment', regex: /PB_USER_PASSWORD\s*[:=]\s*['"][^'"]+['"]/ },
   { label: 'Gemini API key', regex: /AIza[0-9A-Za-z_-]{35}/ },

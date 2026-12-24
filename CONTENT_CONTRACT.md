@@ -2,15 +2,17 @@
 
 本仓库（`c8x1/c8x1.github.io`）是**纯前端壳承载仓**，不包含任何每日刊 JSON、文章正文、历史归档、爬虫、LLM Prompt 或后端密钥。
 
-## 数据归属边界
+## 权限与数据归属边界
 
-| 类别 | 承载位置 | 说明 |
+采用 **「读公开、写登录」** 模式：打开网页即看全部内容，无需登录门禁；所有写入、收藏同步与灵感投递必须持读者 JWT（180 天有效期 + 前端静默 `auth-refresh` 续期）。
+
+| 类别 | 承载位置 | 权限规则 |
 | :--- | :--- | :--- |
-| 前端 UI 壳（HTML / CSS / JS） | 本仓库（GitHub Pages）+ 阿里云 VPS `pb_public/` | 仅含纸墨排版样式与动态渲染脚本，零私人数据 |
-| 每日刊 / 文章 / 寓言 / 研报元数据 | 私人 PocketBase 数据库（HTTPS） | 严格鉴权（未登录返回 `totalItems: 0`），禁止公开注册 |
-| 历史文章（445 篇）与 Trending（189 天） | 私人 PocketBase 数据库（HTTPS） | 按需分页与按月懒加载 |
-| 阅读状态（已读/收藏）与灵感队列 | 私人 PocketBase 数据库（HTTPS） | Web 与未来手机 App 双向同源 |
-| 深度研报 HTML 与 4 个学习专题站 | 本仓库 `public/research/` 与学习子目录 | 保留在 GitHub Pages 静态托管，节省云服务器流量 |
+| 前端 UI 壳（HTML / CSS / JS） | 本仓库（GitHub Pages）+ 阿里云 VPS `pb_public/` | 公开静态资源，零私人数据与密码 |
+| 每日刊 / 文章 / 寓言 / 研报元数据 | PocketBase 数据库（HTTPS） | **公开只读 / 仅管理员可写** |
+| 历史文章（445 篇）与 Trending（189 天） | PocketBase 数据库（HTTPS） | **公开只读 / 仅管理员可写** |
+| 阅读状态（`reading_states`）与灵感队列（`idea_queue`） | PocketBase 数据库（HTTPS） | **仅登录本人可读写**（Web ↔ App 同源） |
+| 深度研报 HTML 与 4 个学习专题站 | 本仓库 `public/research/` 与学习子目录 | GitHub Pages 静态托管，节省服务器流量 |
 
 ## 路由约定（动态壳）
 
@@ -23,11 +25,10 @@
 - `/archive/` — 历史资料库与历史 Trending
 - `/archive/read/?slug=<slug>` — 历史文章阅读器
 
-## 后端地址配置与隐私红线
+## 后端地址与安全红线
 
-- 公开仓库**严禁**硬编码私有服务器 IP、密码或 API Token。
-- 部署在 PocketBase 同源 `pb_public/` 下时自动探测当前 `origin`。
-- 访问 GitHub Pages 时，首次在登录门禁填入 `https://` 后端地址（仅保存在浏览器 `localStorage`）；也支持一次性书签参数 `#pb=https://your-pocketbase-host`（读取后立即从地址栏清除）。
+- 公开仓库**严禁**出现任何密码、API Key、Admin 凭证或 Token（由 `npm run validate` 自动拦截）。
+- 默认后端地址通过 `PUBLIC_PB_URL` 注入，部署在 PocketBase 同源 `pb_public/` 下时自动优先使用当前 `origin`，也支持在「云同步」弹窗手动覆盖或使用 `#pb=<url>` 临时引导。
 - 在 HTTPS 页面上浏览器会拦截 `http://` 后端请求，后端必须开启 HTTPS。
 
 ## 校验与构建门禁
@@ -35,5 +36,3 @@
 ```bash
 npm run validate && ASTRO_TELEMETRY_DISABLED=1 npm run build
 ```
-
-`npm run validate` 会强制检查：`content/` 不存在、关键壳文件齐全、`public/research/` 完整、源码无硬编码私有 IP 或密钥。
