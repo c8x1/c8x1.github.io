@@ -26,6 +26,8 @@ const requiredFiles = [
   'src/pages/index.astro',
   'src/pages/edition.astro',
   'src/pages/read.astro',
+  'src/pages/paper.astro',
+  'src/pages/oss.astro',
   'src/pages/editions.astro',
   'src/pages/research.astro',
   'src/pages/saved.astro',

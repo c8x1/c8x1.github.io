@@ -3,7 +3,7 @@ import Icon from './Icon.astro';
 import { withBase, formatDateCN, formatIssueNo } from '../lib/url';
 
 interface Props {
-  active?: 'today' | 'research' | 'editions' | 'saved' | 'archive' | '';
+  active?: 'today' | 'paper' | 'oss' | 'research' | 'editions' | 'saved' | 'archive' | '';
   issueNumber?: number;
   date?: string;
   weekday?: string;
@@ -17,9 +17,10 @@ const dateline =
     ? `${formatIssueNo(issueNumber)} · ${formatDateCN(date)}${weekday ? ` · ${weekday}` : ''}`
     : '私人 AI 每日刊 · 5 分钟高信噪比早报';
 
-const navItems: Array<{ key: 'today' | 'research' | 'editions' | 'saved' | 'archive'; label: string; href: string }> = [
+const navItems: Array<{ key: 'today' | 'paper' | 'oss' | 'editions' | 'saved' | 'archive'; label: string; href: string }> = [
   { key: 'today', label: '今日刊', href: withBase('/') },
-  { key: 'research', label: '案头研报', href: withBase('/research/') },
+  { key: 'paper', label: '论文精读', href: withBase('/paper/') },
+  { key: 'oss', label: '开源深拆', href: withBase('/oss/') },
   { key: 'editions', label: '往期', href: withBase('/editions/') },
   { key: 'saved', label: '收藏', href: withBase('/saved/') },
   { key: 'archive', label: '历史库', href: withBase('/archive/') },

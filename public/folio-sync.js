@@ -14,6 +14,7 @@
 
   let detectedSameOrigin = false;
   let stateRecordCache = {}; // itemKey -> pb record id
+  let reactionCache = {}; // `${targetType}:${targetId}` -> signal_reactions record
   let isSyncing = false;
   let resolveReady;
   const readyPromise = new Promise((resolve) => {
@@ -228,6 +229,7 @@
 
   function logout() {
     stateRecordCache = {};
+    reactionCache = {};
     saveAuth(null);
   }
 
@@ -245,7 +247,7 @@
 
   function inferKind(key) {
     const prefix = String(key || '').split(':')[0];
-    if (['article', 'frontier', 'oss', 'research', 'legacy'].includes(prefix)) return prefix;
+    if (['article', 'frontier', 'oss', 'research', 'legacy', 'paper', 'oss_dive'].includes(prefix)) return prefix;
     return 'article';
   }
 
@@ -405,31 +407,190 @@
     }
   }
 
+  function randomEligibleAfter(baseDate) {
+    const d = baseDate ? new Date(`${baseDate}T00:00:00Z`) : new Date();
+    const offset = 7 + Math.floor(Math.random() * 9); // 7..15 days inclusive
+    d.setUTCDate(d.getUTCDate() + offset);
+    return d.toISOString().slice(0, 10);
+  }
+
   async function listIdeas() {
     const auth = loadAuth();
     if (!auth) return [];
-    const res = await pbFetch('/api/collections/idea_queue/records?sort=-created&perPage=50');
+    const res = await pbFetch('/api/collections/idea_queue/records?sort=-created&perPage=100');
     return res.items || [];
   }
 
-  async function addIdea({ kind, title, subtitle = '', url = '' }) {
+  async function addIdea({ kind, title, subtitle = '', url = '', domain = '', eligibleAfter = '', selectedFromDate = '' }) {
     const auth = loadAuth();
     if (!auth) throw new Error('请先登录云同步');
+    const today = selectedFromDate || new Date().toISOString().slice(0, 10);
+    const body = {
+      user: auth.user.id,
+      kind,
+      title: String(title || '').trim(),
+      subtitle: String(subtitle || '').trim(),
+      url: String(url || '').trim(),
+      status: 'queued',
+    };
+    if (kind === 'parable_concept') {
+      body.eligibleAfter = eligibleAfter || randomEligibleAfter(today);
+      body.selectedFromDate = today;
+      if (domain) body.domain = String(domain).trim();
+    }
     return await pbFetch('/api/collections/idea_queue/records', {
       method: 'POST',
-      body: JSON.stringify({
-        user: auth.user.id,
-        kind,
-        title: String(title || '').trim(),
-        subtitle: String(subtitle || '').trim(),
-        url: String(url || '').trim(),
-        status: 'queued',
-      }),
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function enqueueParableCandidate({ concept, conceptCn = '', domain = '', selectedFromDate = '' }) {
+    return await addIdea({
+      kind: 'parable_concept',
+      title: concept,
+      subtitle: conceptCn,
+      domain,
+      selectedFromDate,
+      eligibleAfter: randomEligibleAfter(selectedFromDate),
     });
   }
 
   async function deleteIdea(id) {
     return await pbFetch(`/api/collections/idea_queue/records/${id}`, { method: 'DELETE' });
+  }
+
+  function reactionKey(targetType, targetId) {
+    return `${targetType}:${String(targetId || '').trim()}`;
+  }
+
+  async function listSignalReactions() {
+    const auth = loadAuth();
+    if (!auth) {
+      reactionCache = {};
+      return [];
+    }
+    const items = [];
+    let page = 1;
+    while (true) {
+      const res = await pbFetch(`/api/collections/signal_reactions/records?sort=-created&perPage=200&page=${page}`);
+      items.push(...(res.items || []));
+      if (page >= (res.totalPages || 1)) break;
+      page++;
+    }
+    const nextCache = {};
+    items.forEach((rec) => {
+      nextCache[reactionKey(rec.targetType, rec.targetId)] = rec;
+    });
+    reactionCache = nextCache;
+    return items;
+  }
+
+  function getCachedReaction(targetType, targetId) {
+    return reactionCache[reactionKey(targetType, targetId)] || null;
+  }
+
+  async function setSignalReaction({ targetType, targetId, title, url = '', metaJson = null, reaction }) {
+    const auth = loadAuth();
+    if (!auth) throw new Error('请先登录云同步');
+    const rk = reactionKey(targetType, targetId);
+    let existing = reactionCache[rk] || null;
+    if (!existing) {
+      const q = encodeURIComponent(
+        `targetType="${String(targetType).replace(/"/g, '\\"')}" && targetId="${String(targetId).replace(/"/g, '\\"')}"`
+      );
+      const found = await pbFetch(`/api/collections/signal_reactions/records?filter=${q}&perPage=1`);
+      existing = found?.items?.[0] || null;
+    }
+    const payload = {
+      user: auth.user.id,
+      targetType,
+      targetId: String(targetId || '').trim(),
+      title: String(title || targetId).trim(),
+      url: String(url || '').trim(),
+      metaJson: metaJson || null,
+      reaction,
+      queueStatus: reaction === 'interested' ? 'pending' : 'skipped',
+      consumedDate: '',
+      distilled: false,
+    };
+    const saved = existing
+      ? await pbFetch(`/api/collections/signal_reactions/records/${existing.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        })
+      : await pbFetch('/api/collections/signal_reactions/records', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+    reactionCache[rk] = saved;
+    return saved;
+  }
+
+  async function removeSignalReaction(targetType, targetId) {
+    const auth = loadAuth();
+    if (!auth) throw new Error('请先登录云同步');
+    const rk = reactionKey(targetType, targetId);
+    let existing = reactionCache[rk] || null;
+    if (!existing) {
+      const q = encodeURIComponent(
+        `targetType="${String(targetType).replace(/"/g, '\\"')}" && targetId="${String(targetId).replace(/"/g, '\\"')}"`
+      );
+      const found = await pbFetch(`/api/collections/signal_reactions/records?filter=${q}&perPage=1`);
+      existing = found?.items?.[0] || null;
+    }
+    if (!existing) return null;
+    await pbFetch(`/api/collections/signal_reactions/records/${existing.id}`, { method: 'DELETE' });
+    delete reactionCache[rk];
+    return true;
+  }
+
+  async function submitDailyFeedback({ category, text, targetRef = '', date = '' }) {
+    const auth = loadAuth();
+    if (!auth) throw new Error('请先登录云同步');
+    const body = {
+      user: auth.user.id,
+      date: date || new Date().toISOString().slice(0, 10),
+      category: String(category || '主菜'),
+      targetRef: String(targetRef || '').trim(),
+      text: String(text || '').trim(),
+      distilled: false,
+      distilledNote: '',
+    };
+    if (!body.text) throw new Error('反馈内容不能为空');
+    return await pbFetch('/api/collections/daily_feedback/records', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function listDailyFeedback() {
+    const auth = loadAuth();
+    if (!auth) return [];
+    const res = await pbFetch('/api/collections/daily_feedback/records?sort=-created&perPage=100');
+    return res.items || [];
+  }
+
+  async function fetchTasteProfile() {
+    const auth = loadAuth();
+    if (!auth) return null;
+    const res = await pbFetch('/api/collections/taste_profile/records?perPage=1');
+    return res?.items?.[0] || null;
+  }
+
+  async function updateTasteProfile(patch) {
+    const auth = loadAuth();
+    if (!auth) throw new Error('请先登录云同步');
+    const existing = await fetchTasteProfile();
+    if (existing) {
+      return await pbFetch(`/api/collections/taste_profile/records/${existing.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      });
+    }
+    return await pbFetch('/api/collections/taste_profile/records', {
+      method: 'POST',
+      body: JSON.stringify(Object.assign({ user: auth.user.id, version: 1 }, patch)),
+    });
   }
 
   function bindEvents() {
@@ -538,9 +699,19 @@
     syncNow: syncReadingStates,
     removeSavedRemote,
     clearSavedRemote,
+    randomEligibleAfter,
     listIdeas,
     addIdea,
+    enqueueParableCandidate,
     deleteIdea,
+    listSignalReactions,
+    getCachedReaction,
+    setSignalReaction,
+    removeSignalReaction,
+    submitDailyFeedback,
+    listDailyFeedback,
+    fetchTasteProfile,
+    updateTasteProfile,
   };
 
   if (document.readyState === 'loading') {

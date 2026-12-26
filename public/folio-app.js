@@ -39,6 +39,20 @@
     return withBase(`/archive/read/?slug=${encodeURIComponent(slug)}`);
   }
 
+  function paperHref(slug) {
+    return withBase(`/paper/?slug=${encodeURIComponent(slug)}`);
+  }
+
+  function ossHref(slug) {
+    return withBase(`/oss/?slug=${encodeURIComponent(slug)}`);
+  }
+
+  function extractArxivId(input) {
+    const s = String(input || '').trim();
+    const m = s.match(/(?:arxiv\.org\/(?:abs|pdf|html)|ar5iv\.labs\.arxiv\.org\/html|huggingface\.co\/papers)\/(\d{4}\.\d{4,5}|[a-z-]+\/\d{7})(?:v\d+)?/i);
+    return m ? m[1] : '';
+  }
+
   function formatDateCN(dateStr) {
     if (!dateStr) return '';
     const parts = String(dateStr).split('-');
@@ -319,7 +333,44 @@
     return '周日复盘';
   }
 
-  /* ── Page 1: Today / Specific Edition ── */
+  function renderBinaryReactionButtons({ targetType, targetId, title, url, metaJson, reaction }) {
+    const isLike = reaction === 'interested';
+    const isDislike = reaction === 'not_interested';
+    return `
+      <button type="button" class="chip-btn chip-compact react-btn${isLike ? ' is-like' : ''}"
+        data-react-type="${esc(targetType)}"
+        data-react-id="${esc(targetId)}"
+        data-react-action="interested"
+        data-react-title="${esc(title)}"
+        data-react-url="${esc(url)}"
+        data-react-meta="${esc(JSON.stringify(metaJson || {}))}"
+        aria-pressed="${isLike ? 'true' : 'false'}">
+        <span>${isLike ? '已入队' : '感兴趣'}</span>
+      </button>
+      <button type="button" class="chip-btn chip-compact react-btn${isDislike ? ' is-dislike' : ''}"
+        data-react-type="${esc(targetType)}"
+        data-react-id="${esc(targetId)}"
+        data-react-action="not_interested"
+        data-react-title="${esc(title)}"
+        data-react-url="${esc(url)}"
+        data-react-meta="${esc(JSON.stringify(metaJson || {}))}"
+        aria-pressed="${isDislike ? 'true' : 'false'}">
+        <span>不感兴趣</span>
+      </button>`;
+  }
+
+  function renderQuickFeedbackRow(targetRef, label = '对这篇深读的即时反馈') {
+    return `
+      <div class="quick-fb-row" data-quick-fb-ref="${esc(targetRef)}">
+        <span class="quick-fb-label">${esc(label)}：</span>
+        <button type="button" class="chip-btn chip-compact" data-quick-fb-text="深浅刚好，非常受用">深浅刚好</button>
+        <button type="button" class="chip-btn chip-compact" data-quick-fb-text="希望再深入技术细节与源码/消融">再深入点</button>
+        <button type="button" class="chip-btn chip-compact" data-quick-fb-text="方向偏了，下次少推此类">方向偏了</button>
+        <span class="quick-fb-status" data-quick-fb-status></span>
+      </div>`;
+  }
+
+  /* ── Page 1: Today / Specific Edition (v4.1 Broadsheet) ── */
   async function renderEditionPage(root) {
     const params = new URLSearchParams(location.search);
     const targetDate = params.get('date') || '';
@@ -347,15 +398,37 @@
     const newer = idx - 1 >= 0 ? list[idx - 1] : null;
     const isSunday = meta.featured && meta.featured.kind === 'sunday-digest';
 
-    const [edition, researchRes] = await Promise.all([
-      window.FolioSync.pbFetch(`/api/collections/editions/records/${meta.id}?expand=featuredArticle`, { auth: false }),
-      window.FolioSync.pbFetch(`/api/collections/research/records?sort=-date&perPage=${isSunday ? 200 : 3}`, { auth: false }),
+    let edition;
+    try {
+      edition = await window.FolioSync.pbFetch(
+        `/api/collections/editions/records/${meta.id}?expand=featuredArticle,featuredPaper,featuredOssDive`,
+        { auth: false }
+      );
+    } catch {
+      edition = await window.FolioSync.pbFetch(
+        `/api/collections/editions/records/${meta.id}?expand=featuredArticle`,
+        { auth: false }
+      );
+    }
+
+    const needLegacyResearch =
+      isSunday && edition.featured?.recommendedResearchId && !edition.featured?.recommendedDeepDiveSlug;
+
+    const loggedIn = window.FolioSync.isLoggedIn();
+    const [researchRes, ideas] = await Promise.all([
+      needLegacyResearch
+        ? window.FolioSync.pbFetch('/api/collections/research/records?sort=-date&perPage=200', { auth: false }).catch(() => ({ items: [] }))
+        : Promise.resolve({ items: [] }),
+      loggedIn ? window.FolioSync.listIdeas().catch(() => []) : Promise.resolve([]),
+      loggedIn ? window.FolioSync.listSignalReactions().catch(() => []) : Promise.resolve([]),
     ]);
 
     const featuredArticle = edition.expand && edition.expand.featuredArticle ? edition.expand.featuredArticle : null;
+    const featuredPaper = edition.expand && edition.expand.featuredPaper ? edition.expand.featuredPaper : null;
+    const featuredOssDive = edition.expand && edition.expand.featuredOssDive ? edition.expand.featuredOssDive : null;
     const research = researchRes.items || [];
-    const recommendedResearch = isSunday
-      ? research.find((r) => r.slug === edition.featured.recommendedResearchId) || research[0] || null
+    const recommendedResearch = needLegacyResearch
+      ? research.find((r) => r.slug === edition.featured.recommendedResearchId) || null
       : null;
 
     document.title = isHome
@@ -363,9 +436,50 @@
       : `${formatIssueNo(edition.issueNumber)} · ${edition.date} | 晨纸`;
     setDateline(`${formatIssueNo(edition.issueNumber)} · ${formatDateCN(edition.date)}${edition.weekday ? ` · ${edition.weekday}` : ''}`);
 
+    // Compute delayed parable incubation pool stats (hide exact unlock dates!)
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const queuedConcepts = ideas.filter((it) => it.kind === 'parable_concept' && it.status === 'queued');
+    const queuedNormSet = new Set(queuedConcepts.map((it) => String(it.title || '').trim().toLowerCase()));
+    let readyCount = 0;
+    let incubatingCount = 0;
+    queuedConcepts.forEach((it) => {
+      if (!it.eligibleAfter || String(it.eligibleAfter) <= todayStr) readyCount++;
+      else incubatingCount++;
+    });
+
     let leadHtml = '';
     if (isSunday) {
       const refs = Array.isArray(edition.featured.topRadarRefs) ? edition.featured.topRadarRefs : [];
+      const ddType = edition.featured.recommendedDeepDiveType || '';
+      const ddSlug = edition.featured.recommendedDeepDiveSlug || '';
+      let sideCard = '';
+      if (ddType === 'paper' && ddSlug) {
+        sideCard = `
+          <aside class="brief-box">
+            <div class="brief-label">周日深读 · 论文精读推荐</div>
+            <h2 class="brief-thesis">本周精选论文精读（李沐三遍法）</h2>
+            <p class="feature-summary" style="font-size:14.5px;margin-bottom:16px;">回顾你此前亲手预约并完成精读的高价值论文。</p>
+            <a href="${esc(paperHref(ddSlug))}" class="cta-primary"><span>打开精读</span>${icon('arrow-right', 15)}</a>
+          </aside>`;
+      } else if (ddType === 'oss' && ddSlug) {
+        sideCard = `
+          <aside class="brief-box">
+            <div class="brief-label">周日深读 · 开源深拆推荐</div>
+            <h2 class="brief-thesis">本周精选 GitHub 源码架构深拆</h2>
+            <p class="feature-summary" style="font-size:14.5px;margin-bottom:16px;">重温基于真实目录树与核心入口源码拆解的项目。</p>
+            <a href="${esc(ossHref(ddSlug))}" class="cta-primary"><span>打开深拆</span>${icon('arrow-right', 15)}</a>
+          </aside>`;
+      } else if (recommendedResearch) {
+        const href = resolveResearchHref(recommendedResearch.file);
+        const isExt = /^https?:\/\//i.test(href);
+        sideCard = `
+          <aside class="brief-box">
+            <div class="brief-label">周日深读 · 历史研报推荐</div>
+            <h2 class="brief-thesis">${esc(recommendedResearch.title)}</h2>
+            <p class="feature-summary" style="font-size:14.5px;margin-bottom:16px;">${esc(recommendedResearch.description)}</p>
+            <a href="${esc(href)}" class="cta-primary"${isExt ? ' target="_blank" rel="noopener noreferrer"' : ''}><span>打开研报</span>${icon('arrow-right', 15)}</a>
+          </aside>`;
+      }
       leadHtml = `
         <div class="feature-grid">
           <div>
@@ -384,24 +498,7 @@
                 .join('')}
             </div>
           </div>
-          ${
-            recommendedResearch
-              ? (() => {
-                  const href = resolveResearchHref(recommendedResearch.file);
-                  const isExt = /^https?:\/\//i.test(href);
-                  return `
-              <aside class="brief-box">
-                <div class="brief-label">周日深读 · 案头推荐</div>
-                <h2 class="brief-thesis">${esc(recommendedResearch.title)}</h2>
-                <p class="feature-summary" style="font-size:14.5px;margin-bottom:16px;">${esc(recommendedResearch.description)}</p>
-                <a href="${esc(href)}" class="cta-primary"${isExt ? ' target="_blank" rel="noopener noreferrer"' : ''}>
-                  <span>打开研报</span>
-                  ${icon('arrow-right', 15)}
-                </a>
-              </aside>`;
-                })()
-              : ''
-          }
+          ${sideCard}
         </div>`;
     } else if (featuredArticle) {
       const aHref = articleHref(featuredArticle.slug);
@@ -465,8 +562,233 @@
         </div>`;
     }
 
+    const dailyCandidates = Array.isArray(edition.dailyCandidates) ? edition.dailyCandidates : [];
+    const candidatePoolHtml = `
+      <div class="candidate-pool-band" aria-label="每日寓言概念候选池">
+        <div class="candidate-pool-head">
+          <div class="candidate-pool-title-wrap">
+            <h2 class="candidate-pool-heading">顺手为后面的寓言埋颗种子 · 每日概念候选池</h2>
+            <span class="candidate-pool-sub">选 0/1/多个均可 · 延迟 7–15 天后随机盲盒出现，绝不次日剧透</span>
+          </div>
+          <div class="candidate-pool-meter">
+            <span id="home-pool-meter">${loggedIn ? `孵化中 ${incubatingCount} · 已成熟 ${readyCount}` : '登录后可入池'}</span>
+            <a href="${withBase('/saved/#queues')}" class="inline-ext">查看队列 →</a>
+          </div>
+        </div>
+        ${
+          dailyCandidates.length
+            ? `<div class="candidate-pool-grid" id="home-cand-grid">
+                ${dailyCandidates
+                  .map((c) => {
+                    const picked = queuedNormSet.has(String(c.concept || '').trim().toLowerCase());
+                    return `
+                    <button type="button" class="cand-item${picked ? ' is-picked' : ''}"
+                      data-cand-concept="${esc(c.concept)}"
+                      data-cand-cn="${esc(c.conceptCn || '')}"
+                      data-cand-domain="${esc(c.domain || '')}"
+                      ${picked ? 'disabled' : ''}>
+                      <div class="cand-top">
+                        <span class="cand-cn">${esc(c.conceptCn || c.concept)}</span>
+                        <span class="tag-mini">${esc(picked ? '已入孵化池' : (c.domainCn || c.domain || '概念'))}</span>
+                      </div>
+                      <div class="cand-en">${esc(c.concept)}</div>
+                      ${c.hook ? `<div class="cand-hook">${esc(c.hook)}</div>` : ''}
+                    </button>`;
+                  })
+                  .join('')}
+              </div>`
+            : `<div class="candidate-pool-empty">本期暂无预设候选种子（可在下方手动添加你想看的寓言概念）。</div>`
+        }
+        <form class="cand-manual-form" id="home-cand-manual-form">
+          <input type="text" id="home-cand-input" class="search-input" placeholder="+ 自己补充一个想看的寓言概念（如：Goodhart's law / 古德哈特定律）" />
+          <button type="submit" class="chip-btn cand-submit-btn">加入延迟孵化池</button>
+          <span class="cand-hint" id="home-cand-status">（长文主菜仍由 AI 按品味库挑选）</span>
+        </form>
+      </div>`;
+
     const frontier = Array.isArray(edition.frontierRadar) ? edition.frontierRadar : [];
     const oss = Array.isArray(edition.ossRadar) ? edition.ossRadar : [];
+    const hasOssCats = oss.some((r) => Boolean(r.category));
+
+    const OSS_CAT_LABELS = {
+      all: `全部 (${oss.length})`,
+      'audio-media': '音频与媒体',
+      'agent-sys': 'Agent 与系统',
+      craft: '工程美学',
+      other: '其他',
+    };
+    const activeOssCats = hasOssCats
+      ? ['all', ...['audio-media', 'agent-sys', 'craft', 'other'].filter((c) => oss.some((r) => r.category === c))]
+      : [];
+
+    const renderFrontierCard = (item, i) => {
+      const targetId = item.arxivId || extractArxivId(item.url) || item.id;
+      const rec = loggedIn ? window.FolioSync.getCachedReaction('paper', targetId) : null;
+      const reaction = rec ? rec.reaction : '';
+      const metaObj = {
+        domain: item.domain,
+        source: item.source,
+        arxivId: item.arxivId || extractArxivId(item.url) || '',
+        problem: item.problem,
+        highlight: item.highlight,
+        editionDate: edition.date,
+      };
+      if (reaction === 'not_interested') {
+        return `
+          <article class="frontier-item item-dismissed" id="frontier-${esc(item.id)}" data-paper-wrap="${esc(targetId)}">
+            <span class="dismissed-text">已折叠 · ${esc(item.title)}（已记入品味避雷）</span>
+            <button type="button" class="chip-btn chip-compact react-undo-btn" data-undo-type="paper" data-undo-id="${esc(targetId)}">撤销</button>
+          </article>`;
+      }
+      return `
+        <article class="frontier-item" id="frontier-${esc(item.id)}" data-item-card data-paper-wrap="${esc(targetId)}">
+          <div class="frontier-head">
+            <div class="frontier-meta">
+              <span class="frontier-num">${String(i + 1).padStart(2, '0')}</span>
+              <span class="domain-tag">${esc(item.domain)}</span>
+              ${item.worthDeepDive === 'high' ? '<span class="dive-badge">值得深挖</span>' : ''}
+            </div>
+            <div class="action-group compact">
+              ${renderBinaryReactionButtons({
+                targetType: 'paper',
+                targetId,
+                title: item.title,
+                url: item.url,
+                metaJson: metaObj,
+                reaction,
+              })}
+            </div>
+          </div>
+          <h3 class="frontier-title"><a href="${esc(sanitizeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${esc(item.title)}</a></h3>
+          <div class="frontier-lines">
+            <p><span class="lbl">问题</span>${esc(item.problem)}</p>
+            <p><span class="lbl">亮点</span>${esc(item.highlight)}</p>
+            <p class="verdict"><span class="lbl">判断</span>${esc(item.verdict)}</p>
+          </div>
+          <div class="frontier-footer">
+            <span>${esc(item.source)}</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${renderActionButtons({
+                itemKey: `frontier:${item.id}`,
+                saveKind: 'frontier',
+                title: item.title,
+                url: item.url,
+                meta: `${item.domain} · ${item.date}`,
+                targetCardId: `frontier-${item.id}`,
+                compact: true,
+              })}
+              <a href="${esc(sanitizeUrl(item.url))}" target="_blank" rel="noopener noreferrer" class="inline-ext">
+                <span>直达来源</span>${icon('external', 12)}
+              </a>
+            </div>
+          </div>
+        </article>`;
+    };
+
+    const renderOssCard = (repo) => {
+      const safeId = String(repo.repo || '').replace(/[^a-zA-Z0-9-]/g, '-');
+      const rec = loggedIn ? window.FolioSync.getCachedReaction('oss', repo.repo) : null;
+      const reaction = rec ? rec.reaction : '';
+      const metaObj = {
+        lang: repo.lang,
+        stars: repo.stars,
+        desc: repo.desc,
+        category: repo.category || '',
+        tasteAngle: repo.tasteAngle || '',
+        editionDate: edition.date,
+      };
+      if (reaction === 'not_interested') {
+        return `
+          <article class="oss-item item-dismissed" id="oss-${esc(safeId)}" data-oss-cat="${esc(repo.category || 'other')}">
+            <span class="dismissed-text">已折叠 · ${esc(repo.repo)}（已记入品味避雷）</span>
+            <button type="button" class="chip-btn chip-compact react-undo-btn" data-undo-type="oss" data-undo-id="${esc(repo.repo)}">撤销</button>
+          </article>`;
+      }
+      return `
+        <article class="oss-item" id="oss-${esc(safeId)}" data-item-card data-oss-cat="${esc(repo.category || 'other')}">
+          <div class="oss-top">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;">
+              <a href="${esc(sanitizeUrl(repo.url))}" target="_blank" rel="noopener noreferrer" class="oss-repo">${esc(repo.repo)}</a>
+              ${repo.isNew ? '<span class="new-badge">新</span>' : ''}
+              ${repo.tasteAngle ? `<span class="taste-angle-tag">${esc(repo.tasteAngle)}</span>` : ''}
+            </div>
+            <div class="action-group compact">
+              ${renderBinaryReactionButtons({
+                targetType: 'oss',
+                targetId: repo.repo,
+                title: repo.repo,
+                url: repo.url,
+                metaJson: metaObj,
+                reaction,
+              })}
+            </div>
+          </div>
+          <p class="oss-desc">${esc(repo.desc)}</p>
+          <div class="oss-stats">
+            <div class="oss-metrics">
+              <span class="lang-chip"><span class="lang-dot" style="background:${esc(repo.langColor || '#64748B')}"></span>${esc(repo.lang)}</span>
+              <span style="display:inline-flex;align-items:center;gap:3px;">${icon('star', 11)}${esc(repo.stars)}</span>
+              <span class="today-delta">${esc(repo.todayStars)}</span>
+            </div>
+            ${renderActionButtons({
+              itemKey: `oss:${repo.repo}`,
+              saveKind: 'oss',
+              title: repo.repo,
+              url: repo.url,
+              meta: `${repo.lang} · ${repo.stars} · ${edition.date}`,
+              targetCardId: `oss-${safeId}`,
+              compact: true,
+            })}
+          </div>
+        </article>`;
+    };
+
+    const paperDiveHtml = featuredPaper
+      ? `
+        <div class="dive-card-body">
+          <div class="frontier-meta" style="margin-bottom:8px;">
+            <span class="domain-tag">${esc(featuredPaper.domain || 'Paper')}</span>
+            <span class="tag-mini">李沐三遍法</span>
+            <span class="tag-mini">质量 ${esc(featuredPaper.qualityScore || '-')}/10</span>
+            ${featuredPaper.queuedFromDate ? `<span class="edition-row-sub">预约自 ${esc(featuredPaper.queuedFromDate)}</span>` : ''}
+          </div>
+          <h3 class="dive-card-title"><a href="${esc(paperHref(featuredPaper.slug))}">${esc(featuredPaper.title)}</a></h3>
+          ${featuredPaper.titleEn ? `<p class="dive-card-en">${esc(featuredPaper.titleEn)}</p>` : ''}
+          <p class="dive-card-summary">${esc(featuredPaper.pass1?.coreMethod || featuredPaper.pass1?.researchQuestion || '')}</p>
+          ${featuredPaper.pass1?.verdict ? `<p class="dive-card-verdict"><strong>判断：</strong>${esc(featuredPaper.pass1.verdict)}</p>` : ''}
+          <a href="${esc(paperHref(featuredPaper.slug))}" class="inline-ext" style="margin-top:10px;">
+            <span>阅读完整三遍精读（约 ${esc(featuredPaper.readMinutes || 8)} 分钟）</span>${icon('arrow-right', 13)}
+          </a>
+        </div>`
+      : `
+        <div class="dive-empty">
+          <div class="dive-empty-title">今日论文精读留白</div>
+          <p>待精读队列暂时为空，不强推你不感兴趣的论文。在上方「前沿雷达」点下「感兴趣」后，次日会在这里呈现李沐三遍法精读。</p>
+          <a href="${withBase('/paper/')}" class="inline-ext" style="margin-top:8px;">浏览往期精读 →</a>
+        </div>`;
+
+    const ossDiveHtml = featuredOssDive
+      ? `
+        <div class="dive-card-body">
+          <div class="frontier-meta" style="margin-bottom:8px;">
+            <span class="domain-tag">${esc(featuredOssDive.lang || 'OSS')}</span>
+            <span class="tag-mini">源码级深拆</span>
+            ${featuredOssDive.stars ? `<span class="tag-mini">★ ${esc(featuredOssDive.stars)}</span>` : ''}
+            ${featuredOssDive.queuedFromDate ? `<span class="edition-row-sub">预约自 ${esc(featuredOssDive.queuedFromDate)}</span>` : ''}
+          </div>
+          <h3 class="dive-card-title dive-repo-title"><a href="${esc(ossHref(featuredOssDive.slug))}">${esc(featuredOssDive.repo)}</a></h3>
+          <p class="dive-card-summary">${esc(featuredOssDive.problemAndFeatures?.oneLiner || '')}</p>
+          ${featuredOssDive.architecture?.overview ? `<p class="dive-card-verdict"><strong>架构：</strong>${esc(String(featuredOssDive.architecture.overview).slice(0, 110))}${String(featuredOssDive.architecture.overview).length > 110 ? '…' : ''}</p>` : ''}
+          <a href="${esc(ossHref(featuredOssDive.slug))}" class="inline-ext" style="margin-top:10px;">
+            <span>查看架构与核心源码拆解</span>${icon('arrow-right', 13)}
+          </a>
+        </div>`
+      : `
+        <div class="dive-empty">
+          <div class="dive-empty-title">今日开源深拆留白</div>
+          <p>待深拆队列暂时为空，不硬塞无感项目。在上方「开源雷达」点下「感兴趣」后，次日会拉取 README 与核心源码为你拆解架构。</p>
+          <a href="${withBase('/oss/')}" class="inline-ext" style="margin-top:8px;">浏览往期深拆 →</a>
+        </div>`;
 
     root.innerHTML = `
       <div class="edition-strip">
@@ -491,117 +813,270 @@
         </div>
       </div>
 
-      <section class="feature-section" aria-label="今日主菜">${leadHtml}</section>
+      <section class="feature-section" aria-label="今日主菜">
+        ${leadHtml}
+        ${candidatePoolHtml}
+      </section>
 
       <section class="radar-section" aria-label="前沿与开源雷达">
         <div class="radar-grid">
           <div class="radar-col-left">
             <div class="section-bar">
-              <h2 class="section-heading"><span>前沿雷达</span><span class="sub">Audio AI &amp; Agent</span></h2>
-              <span class="kicker tech">${frontier.length} 条 · 1 分钟</span>
+              <h2 class="section-heading"><span>前沿雷达</span><span class="sub">音频为主 · 媒体为辅 · 质量优先</span></h2>
+              <span class="kicker tech">${frontier.length} 条 · 标「感兴趣」入精读队</span>
             </div>
-            <div class="frontier-list">
-              ${frontier
-                .map(
-                  (item, i) => `
-                <article class="frontier-item" id="frontier-${esc(item.id)}" data-item-card>
-                  <div class="frontier-head">
-                    <div class="frontier-meta">
-                      <span class="frontier-num">${String(i + 1).padStart(2, '0')}</span>
-                      <span class="domain-tag">${esc(item.domain)}</span>
-                      ${item.worthDeepDive === 'high' ? '<span class="dive-badge">值得深挖</span>' : ''}
-                    </div>
-                    ${renderActionButtons({
-                      itemKey: `frontier:${item.id}`,
-                      saveKind: 'frontier',
-                      title: item.title,
-                      url: item.url,
-                      meta: `${item.domain} · ${item.date}`,
-                      targetCardId: `frontier-${item.id}`,
-                      compact: true,
-                    })}
-                  </div>
-                  <h3 class="frontier-title"><a href="${esc(sanitizeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${esc(item.title)}</a></h3>
-                  <div class="frontier-lines">
-                    <p><span class="lbl">问题</span>${esc(item.problem)}</p>
-                    <p><span class="lbl">亮点</span>${esc(item.highlight)}</p>
-                    <p class="verdict"><span class="lbl">判断</span>${esc(item.verdict)}</p>
-                  </div>
-                  <div class="frontier-footer">
-                    <span>${esc(item.source)}</span>
-                    <a href="${esc(sanitizeUrl(item.url))}" target="_blank" rel="noopener noreferrer" class="inline-ext">
-                      <span>直达来源</span>${icon('external', 12)}
-                    </a>
-                  </div>
-                </article>`
-                )
-                .join('')}
+            <div class="frontier-list" id="home-frontier-list">
+              ${frontier.map(renderFrontierCard).join('')}
             </div>
           </div>
 
           <div class="radar-col-right">
             <div class="section-bar">
-              <h2 class="section-heading"><span>开源雷达</span><span class="sub">GitHub 精选去重</span></h2>
+              <h2 class="section-heading"><span>开源雷达</span><span class="sub">跨近 7–14 天品味精选 · 可滑动</span></h2>
               <span class="kicker muted">${oss.length} 个项目</span>
             </div>
-            <div class="oss-list">
-              ${oss
-                .map((repo) => {
-                  const safeId = String(repo.repo || '').replace(/[^a-zA-Z0-9-]/g, '-');
-                  return `
-                  <article class="oss-item" id="oss-${esc(safeId)}" data-item-card>
-                    <div class="oss-top">
-                      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                        <a href="${esc(sanitizeUrl(repo.url))}" target="_blank" rel="noopener noreferrer" class="oss-repo">${esc(repo.repo)}</a>
-                        ${repo.isNew ? '<span class="new-badge">新上榜</span>' : ''}
-                      </div>
-                      ${renderActionButtons({
-                        itemKey: `oss:${repo.repo}`,
-                        saveKind: 'oss',
-                        title: repo.repo,
-                        url: repo.url,
-                        meta: `${repo.lang} · ${repo.stars} · ${edition.date}`,
-                        targetCardId: `oss-${safeId}`,
-                        compact: true,
-                      })}
-                    </div>
-                    <p class="oss-desc">${esc(repo.desc)}</p>
-                    <div class="oss-stats">
-                      <div class="oss-metrics">
-                        <span class="lang-chip"><span class="lang-dot" style="background:${esc(repo.langColor || '#64748B')}"></span>${esc(repo.lang)}</span>
-                        <span style="display:inline-flex;align-items:center;gap:3px;">${icon('star', 11)}${esc(repo.stars)}</span>
-                        <span class="today-delta">${esc(repo.todayStars)}</span>
-                      </div>
-                    </div>
-                  </article>`;
-                })
-                .join('')}
+            ${
+              hasOssCats
+                ? `<div class="oss-filter-bar" id="home-oss-filters">
+                    ${activeOssCats
+                      .map(
+                        (cat) =>
+                          `<button type="button" class="chip-btn chip-compact oss-filter-btn${cat === 'all' ? ' is-like' : ''}" data-oss-filter="${esc(cat)}">${esc(OSS_CAT_LABELS[cat] || cat)}</button>`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+            <div class="oss-scroll-box" id="home-oss-scroll">
+              <div class="oss-list" id="home-oss-list">
+                ${oss.map(renderOssCard).join('')}
+              </div>
             </div>
+            <div class="oss-scroll-hint">↕ 上下滑动查看更多 · 标「感兴趣」加入次日源码深拆队列</div>
           </div>
         </div>
       </section>
 
-      <section class="desk-section" aria-label="案头研报">
+      <section class="dual-dive-section" aria-label="今日双深读">
         <div class="section-bar">
-          <h2 class="section-heading"><span>案头研报</span><span class="sub">Deep Research 最新归档</span></h2>
-          <a href="${withBase('/research/')}" class="section-more"><span>查看全部研报</span>${icon('arrow-right', 13)}</a>
+          <h2 class="section-heading"><span>今日双深读</span><span class="sub">100% 消费自你此前标记的「感兴趣」队列</span></h2>
+          <a href="${withBase('/saved/#queues')}" class="section-more"><span>管理三大队列</span>${icon('arrow-right', 13)}</a>
         </div>
-        <div class="desk-grid">
-          ${research
-            .slice(0, 3)
-            .map((r) => {
-              const href = resolveResearchHref(r.file);
-              const isExt = /^https?:\/\//i.test(href);
-              return `
-              <a href="${esc(href)}" class="desk-card"${isExt ? ' target="_blank" rel="noopener noreferrer"' : ''}>
-                <div class="desk-card-meta"><span>${r.kind === 'study' ? '学习专题' : '深度调研'}</span><span>${esc(r.date)}</span></div>
-                <h3 class="desk-card-title">${esc(r.title)}</h3>
-                <p class="desk-card-desc">${esc(r.description)}</p>
-              </a>`;
-            })
-            .join('')}
+        <div class="dual-dive-grid">
+          <div class="dual-dive-col-left">
+            <div class="dive-col-kicker">PAPER DEEP READ · 李沐三遍法</div>
+            ${paperDiveHtml}
+          </div>
+          <div class="dual-dive-col-right">
+            <div class="dive-col-kicker">OSS DEEP DIVE · GitHub 架构深拆</div>
+            ${ossDiveHtml}
+          </div>
         </div>
+      </section>
+
+      <section class="feedback-strip" aria-label="今日细粒度反馈">
+        <div class="feedback-strip-head">
+          <div>
+            <span class="feedback-title">今日细粒度反馈</span>
+            <span class="feedback-sub">随手写一句偏好、吐槽或网站流程建议，次日自动凝练进你的个人品味知识库</span>
+          </div>
+          <a href="${withBase('/saved/#taste')}" class="inline-ext">查看品味库 →</a>
+        </div>
+        <form class="feedback-form" id="home-feedback-form">
+          <div class="feedback-cats" id="home-feedback-cats">
+            <button type="button" class="chip-btn chip-compact is-like" data-fb-cat="主菜">主菜</button>
+            <button type="button" class="chip-btn chip-compact" data-fb-cat="论文">论文</button>
+            <button type="button" class="chip-btn chip-compact" data-fb-cat="开源">开源</button>
+            <button type="button" class="chip-btn chip-compact" data-fb-cat="网站流程">网站流程</button>
+          </div>
+          <input type="text" id="home-feedback-input" class="search-input" placeholder="例如：最近想多看端侧低延迟音频推理 / 寓言别太沉重..." />
+          <button type="submit" class="cta-primary feedback-submit-btn">提交反馈</button>
+        </form>
+        <div class="edition-row-sub" id="home-feedback-status" style="margin-top:6px;"></div>
       </section>`;
+
+    // Bind Candidate Pool clicks
+    const candGrid = document.getElementById('home-cand-grid');
+    if (candGrid) {
+      candGrid.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.cand-item');
+        if (!btn || btn.disabled) return;
+        if (!window.FolioSync.isLoggedIn()) {
+          window.FolioSync.openModal();
+          return;
+        }
+        const status = document.getElementById('home-cand-status');
+        btn.disabled = true;
+        try {
+          await window.FolioSync.enqueueParableCandidate({
+            concept: btn.getAttribute('data-cand-concept'),
+            conceptCn: btn.getAttribute('data-cand-cn'),
+            domain: btn.getAttribute('data-cand-domain'),
+            selectedFromDate: edition.date,
+          });
+          btn.classList.add('is-picked');
+          const tag = btn.querySelector('.tag-mini');
+          if (tag) tag.textContent = '已入孵化池';
+          incubatingCount++;
+          const meter = document.getElementById('home-pool-meter');
+          if (meter) meter.textContent = `孵化中 ${incubatingCount} · 已成熟 ${readyCount}`;
+          if (status) status.textContent = '已加入延迟孵化池（7–15 天后随机盲盒出现）。';
+        } catch (err) {
+          btn.disabled = false;
+          if (status) status.textContent = `入池失败：${err.message}`;
+        }
+      });
+    }
+
+    const candForm = document.getElementById('home-cand-manual-form');
+    if (candForm) {
+      candForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!window.FolioSync.isLoggedIn()) {
+          window.FolioSync.openModal();
+          return;
+        }
+        const input = document.getElementById('home-cand-input');
+        const status = document.getElementById('home-cand-status');
+        const raw = (input.value || '').trim();
+        if (!raw) return;
+        const parts = raw.split(/[/／|｜]/).map((s) => s.trim()).filter(Boolean);
+        const concept = parts.length >= 2 && /[a-z]/i.test(parts[1]) ? parts[1] : parts[0];
+        const conceptCn = parts.length >= 2 ? (concept === parts[1] ? parts[0] : parts[1]) : '';
+        try {
+          await window.FolioSync.enqueueParableCandidate({
+            concept,
+            conceptCn,
+            selectedFromDate: edition.date,
+          });
+          input.value = '';
+          incubatingCount++;
+          const meter = document.getElementById('home-pool-meter');
+          if (meter) meter.textContent = `孵化中 ${incubatingCount} · 已成熟 ${readyCount}`;
+          if (status) status.textContent = `已将「${raw}」加入延迟孵化池。`;
+        } catch (err) {
+          if (status) status.textContent = `添加失败：${err.message}`;
+        }
+      });
+    }
+
+    // Bind OSS category filters
+    const ossFilters = document.getElementById('home-oss-filters');
+    if (ossFilters) {
+      ossFilters.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-oss-filter]');
+        if (!btn) return;
+        const cat = btn.getAttribute('data-oss-filter');
+        ossFilters.querySelectorAll('.oss-filter-btn').forEach((b) => b.classList.toggle('is-like', b === btn));
+        root.querySelectorAll('#home-oss-list .oss-item').forEach((card) => {
+          card.style.display = cat === 'all' || card.getAttribute('data-oss-cat') === cat ? '' : 'none';
+        });
+      });
+    }
+
+    // Bind binary reactions & Undo (delegated on fresh radar-section to avoid stacking)
+    const radarSection = root.querySelector('.radar-section');
+    if (radarSection) radarSection.addEventListener('click', async (e) => {
+      const reactBtn = e.target.closest('.react-btn');
+      if (reactBtn) {
+        if (!window.FolioSync.isLoggedIn()) {
+          window.FolioSync.openModal();
+          return;
+        }
+        const targetType = reactBtn.getAttribute('data-react-type');
+        const targetId = reactBtn.getAttribute('data-react-id');
+        const action = reactBtn.getAttribute('data-react-action');
+        const title = reactBtn.getAttribute('data-react-title');
+        const url = reactBtn.getAttribute('data-react-url');
+        let metaJson = null;
+        try {
+          metaJson = JSON.parse(reactBtn.getAttribute('data-react-meta') || 'null');
+        } catch {}
+        const current = window.FolioSync.getCachedReaction(targetType, targetId);
+        reactBtn.disabled = true;
+        try {
+          if (current && current.reaction === action) {
+            await window.FolioSync.removeSignalReaction(targetType, targetId);
+          } else {
+            await window.FolioSync.setSignalReaction({ targetType, targetId, title, url, metaJson, reaction: action });
+          }
+          // Re-render card container in place
+          const fList = document.getElementById('home-frontier-list');
+          const oList = document.getElementById('home-oss-list');
+          if (targetType === 'paper' && fList) {
+            fList.innerHTML = frontier.map(renderFrontierCard).join('');
+          } else if (targetType === 'oss' && oList) {
+            oList.innerHTML = oss.map(renderOssCard).join('');
+          }
+          if (window.FolioState) window.FolioState.sync();
+        } catch (err) {
+          reactBtn.disabled = false;
+          alert(`操作失败：${err.message}`);
+        }
+        return;
+      }
+
+      const undoBtn = e.target.closest('.react-undo-btn');
+      if (undoBtn) {
+        if (!window.FolioSync.isLoggedIn()) {
+          window.FolioSync.openModal();
+          return;
+        }
+        const targetType = undoBtn.getAttribute('data-undo-type');
+        const targetId = undoBtn.getAttribute('data-undo-id');
+        undoBtn.disabled = true;
+        try {
+          await window.FolioSync.removeSignalReaction(targetType, targetId);
+          const fList = document.getElementById('home-frontier-list');
+          const oList = document.getElementById('home-oss-list');
+          if (targetType === 'paper' && fList) fList.innerHTML = frontier.map(renderFrontierCard).join('');
+          if (targetType === 'oss' && oList) oList.innerHTML = oss.map(renderOssCard).join('');
+          if (window.FolioState) window.FolioState.sync();
+        } catch (err) {
+          undoBtn.disabled = false;
+          alert(`撤销失败：${err.message}`);
+        }
+      }
+    });
+
+    // Bind bottom fine-grained feedback strip
+    let activeFbCat = '主菜';
+    const fbCats = document.getElementById('home-feedback-cats');
+    if (fbCats) {
+      fbCats.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-fb-cat]');
+        if (!btn) return;
+        activeFbCat = btn.getAttribute('data-fb-cat');
+        fbCats.querySelectorAll('[data-fb-cat]').forEach((b) => b.classList.toggle('is-like', b === btn));
+      });
+    }
+    const fbForm = document.getElementById('home-feedback-form');
+    if (fbForm) {
+      fbForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!window.FolioSync.isLoggedIn()) {
+          window.FolioSync.openModal();
+          return;
+        }
+        const input = document.getElementById('home-feedback-input');
+        const status = document.getElementById('home-feedback-status');
+        const text = (input.value || '').trim();
+        if (!text) return;
+        status.textContent = '提交中...';
+        try {
+          await window.FolioSync.submitDailyFeedback({
+            category: activeFbCat,
+            text,
+            targetRef: `edition:${edition.date}`,
+            date: edition.date,
+          });
+          input.value = '';
+          status.textContent = `已记录到「${activeFbCat}」反馈日志，将在下次生成前自动凝练至个人品味知识库。`;
+        } catch (err) {
+          status.textContent = `提交失败：${err.message}`;
+        }
+      });
+    }
 
     if (window.FolioState) window.FolioState.sync();
   }
@@ -967,6 +1442,7 @@
       </div>
       <div class="legacy-notice">
         当前云端库共收录历史文章 <strong>${allArticles.length} 篇</strong>、历史 Trending <strong>${trendingMonths.length} 个月 / ${totalTrendingDays} 天</strong>。
+        <a href="${withBase('/research/')}" class="inline-ext" style="margin-left:10px;">历史研报与学习站归档 →</a>
       </div>
       <div class="tab-bar" role="tablist">
         <button type="button" class="tab-btn active" data-tab="articles" role="tab" aria-selected="true">历史文章</button>
@@ -1270,6 +1746,452 @@
     if (window.FolioState) window.FolioState.sync();
   }
 
+  function bindQuickFeedback(container) {
+    if (!container) return;
+    const row = container.querySelector('[data-quick-fb-ref]');
+    if (!row) return;
+    row.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-quick-fb-text]');
+      if (!btn) return;
+      if (!window.FolioSync.isLoggedIn()) {
+        window.FolioSync.openModal();
+        return;
+      }
+      const status = row.querySelector('[data-quick-fb-status]');
+      const ref = row.getAttribute('data-quick-fb-ref') || '';
+      const text = btn.getAttribute('data-quick-fb-text') || '';
+      row.querySelectorAll('[data-quick-fb-text]').forEach((b) => b.classList.toggle('is-like', b === btn));
+      if (status) status.textContent = '记录中...';
+      try {
+        await window.FolioSync.submitDailyFeedback({ category: '深读', text, targetRef: ref });
+        if (status) status.textContent = '已记入反馈，将凝练进品味库。';
+      } catch (err) {
+        if (status) status.textContent = `提交失败：${err.message}`;
+      }
+    });
+  }
+
+  /* ── Page 7: Paper Deep Read Archive & Li-Mu 3-Pass Reader ── */
+  async function renderPaperPage(root) {
+    const params = new URLSearchParams(location.search);
+    const slug = params.get('slug') || '';
+
+    if (!slug) {
+      showLoading(root, '正在加载论文精读归档...');
+      let items = [];
+      try {
+        const res = await window.FolioSync.pbFetch('/api/collections/paper_deep_reads/records?sort=-date&perPage=100', { auth: false });
+        items = res.items || [];
+      } catch (err) {
+        root.innerHTML = `<div class="empty-state" style="margin:48px 0;">暂未获取到论文精读记录（${esc(err.message)}）。</div>`;
+        return;
+      }
+
+      const domains = ['全部', ...new Set(items.map((it) => it.domain).filter(Boolean))];
+      root.innerHTML = `
+        <div class="page-hero">
+          <div class="kicker tech">PAPER DEEP READ · 李沐三遍法</div>
+          <h1 class="page-title">论文精读</h1>
+          <p class="page-lead">100% 由你在「前沿雷达」点下的「感兴趣」驱动，每日最多消费 1 篇，按李沐三遍阅读法结构化拆解（共 ${items.length} 篇）。</p>
+        </div>
+        ${
+          !items.length
+            ? `<div class="dive-empty" style="margin:24px 0;"><div class="dive-empty-title">暂无已完成精读的论文</div><p>在「今日刊」前沿雷达标记感兴趣的论文后，次日会自动拉取全文生成三遍精读并归档于此。</p><a href="${withBase('/')}" class="inline-ext" style="margin-top:10px;">返回今日刊挑选论文 →</a></div>`
+            : `
+              <div class="filter-pills" id="paper-domain-filters" style="margin-bottom:22px;">
+                ${domains.map((d, i) => `<button type="button" class="filter-pill${i === 0 ? ' active' : ''}" data-domain="${esc(d)}">${esc(d)}</button>`).join('')}
+              </div>
+              <div class="dive-index-grid" id="paper-index-grid">
+                ${items
+                  .map(
+                    (p) => `
+                  <article class="dive-index-card" data-domain="${esc(p.domain || '')}">
+                    <div class="frontier-meta" style="margin-bottom:8px;">
+                      <span class="domain-tag">${esc(p.domain || 'Paper')}</span>
+                      <span class="tag-mini">质量 ${esc(p.qualityScore || '-')}/10</span>
+                      <span class="edition-row-sub" style="font-family:var(--font-mono);">${esc(p.date)}</span>
+                    </div>
+                    <h2 class="dive-card-title"><a href="${esc(paperHref(p.slug))}">${esc(p.title)}</a></h2>
+                    ${p.titleEn ? `<p class="dive-card-en">${esc(p.titleEn)}</p>` : ''}
+                    <p class="dive-card-summary">${esc(p.pass1?.coreMethod || p.pass1?.researchQuestion || '')}</p>
+                    <div class="dive-index-foot">
+                      <span class="edition-row-sub">约 ${esc(p.readMinutes || 8)} 分钟 · ${p.sourceMode === 'html' ? '全文 HTML' : p.sourceMode === 'ar5iv' ? 'ar5iv 全文' : '摘要推断'}</span>
+                      <a href="${esc(paperHref(p.slug))}" class="inline-ext">打开三遍精读 →</a>
+                    </div>
+                  </article>`
+                  )
+                  .join('')}
+              </div>`
+        }`;
+
+      const df = document.getElementById('paper-domain-filters');
+      if (df) {
+        df.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-domain]');
+          if (!btn) return;
+          const dom = btn.getAttribute('data-domain');
+          df.querySelectorAll('.filter-pill').forEach((b) => b.classList.toggle('active', b === btn));
+          root.querySelectorAll('#paper-index-grid .dive-index-card').forEach((card) => {
+            card.style.display = dom === '全部' || card.getAttribute('data-domain') === dom ? '' : 'none';
+          });
+        });
+      }
+      return;
+    }
+
+    showLoading(root, '正在加载李沐三遍精读...');
+    const safeFilter = encodeURIComponent(`slug="${slug.replace(/"/g, '\\"')}"`);
+    const res = await window.FolioSync.pbFetch(`/api/collections/paper_deep_reads/records?filter=${safeFilter}&perPage=1`, { auth: false });
+    const p = res.items && res.items[0];
+    if (!p) {
+      root.innerHTML = `<div class="empty-state" style="margin:48px 0;">未找到论文精读「${esc(slug)}」。<br/><a href="${withBase('/paper/')}" class="inline-ext" style="margin-top:10px;">返回精读目录 →</a></div>`;
+      return;
+    }
+
+    document.title = `${p.title} | 论文精读 · 晨纸`;
+    const p1 = p.pass1 || {};
+    const p2 = p.pass2 || {};
+    const p3 = p.pass3 || {};
+    const modeLabel = p.sourceMode === 'html' ? 'arXiv 全文 HTML' : p.sourceMode === 'ar5iv' ? 'ar5iv 全文' : '仅基于摘要与元数据推断';
+
+    root.innerHTML = `
+      <div class="reader-shell">
+        <div class="reader-toolbar">
+          <a href="${withBase('/paper/')}" class="pager-link">${icon('arrow-left', 13)}<span>全部论文精读</span></a>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            ${p.paperUrl ? `<a href="${esc(sanitizeUrl(p.paperUrl))}" target="_blank" rel="noopener noreferrer" class="pager-link"><span>查看原文</span>${icon('external', 12)}</a>` : ''}
+            ${renderActionButtons({
+              itemKey: `paper:${p.slug}`,
+              saveKind: 'paper',
+              title: p.title,
+              url: paperHref(p.slug),
+              meta: `论文精读 · ${p.domain || ''} · ${p.date}`,
+              compact: true,
+            })}
+          </div>
+        </div>
+        <article class="reader-container dive-reader">
+          <header class="dive-header">
+            <div class="frontier-meta" style="margin-bottom:10px;">
+              <span class="domain-tag">${esc(p.domain || 'Paper')}</span>
+              <span class="tag-mini">李沐三遍法</span>
+              <span class="tag-mini">质量 ${esc(p.qualityScore || '-')}/10</span>
+              <span class="tag-mini">${esc(modeLabel)}</span>
+            </div>
+            <h1 class="article-title">${esc(p.title)}</h1>
+            ${p.titleEn ? `<p class="article-title-en">${esc(p.titleEn)}</p>` : ''}
+            <div class="article-byline">
+              <span>精读日期：${formatDateCN(p.date)}</span>
+              ${p.queuedFromDate ? `<span>·</span><span>预约自：${esc(p.queuedFromDate)}</span>` : ''}
+              ${p.arxivId ? `<span>·</span><span>arXiv:${esc(p.arxivId)}</span>` : ''}
+              <span>·</span><span>约 ${esc(p.readMinutes || 8)} 分钟</span>
+            </div>
+          </header>
+
+          ${
+            p.sourceMode === 'abstract'
+              ? '<div class="legacy-notice">提示：未获取到该论文的 HTML 全文，本篇精读仅基于摘要与元数据推断，未包含未经验证的实验数值。</div>'
+              : ''
+          }
+
+          <section class="dive-pass">
+            <div class="dive-pass-head">
+              <span class="frontier-num">PASS 01</span>
+              <h2>第一遍：鸟瞰全局（5 分钟判断值不值得深读）</h2>
+            </div>
+            <div class="dive-kv-grid">
+              <div class="dive-kv"><span class="dive-kv-lbl">解决的问题</span><p>${esc(p1.researchQuestion || '')}</p></div>
+              <div class="dive-kv"><span class="dive-kv-lbl">核心方法</span><p>${esc(p1.coreMethod || '')}</p></div>
+              <div class="dive-kv"><span class="dive-kv-lbl">主要宣称</span><p>${esc(p1.mainClaim || '')}</p></div>
+              <div class="dive-kv dive-kv-accent"><span class="dive-kv-lbl">一句判断</span><p>${esc(p1.verdict || '')}</p></div>
+            </div>
+            ${
+              Array.isArray(p1.conclusions) && p1.conclusions.length
+                ? `<div class="dive-subblock"><h3>核心结论</h3><ul>${p1.conclusions.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+          </section>
+
+          <section class="dive-pass">
+            <div class="dive-pass-head">
+              <span class="frontier-num">PASS 02</span>
+              <h2>第二遍：结构、机制与消融证据</h2>
+            </div>
+            ${
+              Array.isArray(p2.pipelineSteps) && p2.pipelineSteps.length
+                ? `<div class="dive-subblock"><h3>流程拆解</h3><ol>${p2.pipelineSteps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>`
+                : ''
+            }
+            ${
+              Array.isArray(p2.archNotes) && p2.archNotes.length
+                ? `<div class="dive-subblock"><h3>架构要点</h3><ul>${p2.archNotes.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+            ${
+              Array.isArray(p2.keyMechanisms) && p2.keyMechanisms.length
+                ? `<div class="dive-subblock"><h3>关键机制</h3><ul>${p2.keyMechanisms.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+            ${
+              Array.isArray(p2.ablations) && p2.ablations.length
+                ? `<div class="dive-subblock">
+                    <h3>消融与关键实验</h3>
+                    <div class="dive-table-wrap">
+                      <table class="dive-table">
+                        <thead><tr><th>实验设定</th><th>指标</th><th>结果</th><th>启示</th></tr></thead>
+                        <tbody>
+                          ${p2.ablations
+                            .map((ab) => `<tr><td>${esc(ab.setting)}</td><td>${esc(ab.metric)}</td><td>${esc(ab.result)}</td><td>${esc(ab.takeaway)}</td></tr>`)
+                            .join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>`
+                : ''
+            }
+          </section>
+
+          <section class="dive-pass">
+            <div class="dive-pass-head">
+              <span class="frontier-num">PASS 03</span>
+              <h2>第三遍：批判性边界与个人工程关联</h2>
+            </div>
+            ${
+              Array.isArray(p3.limitations) && p3.limitations.length
+                ? `<div class="dive-subblock"><h3>局限性</h3><ul>${p3.limitations.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+            ${
+              Array.isArray(p3.failureModes) && p3.failureModes.length
+                ? `<div class="dive-subblock"><h3>潜在失效模式</h3><ul>${p3.failureModes.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+            <div class="dive-kv-grid" style="margin-top:14px;">
+              <div class="dive-kv"><span class="dive-kv-lbl">复现与工程成本</span><p>${esc(p3.reproCost || '')}</p></div>
+              <div class="dive-kv dive-kv-accent"><span class="dive-kv-lbl">与我的品味/工作关联</span><p>${esc(p3.personalConnection || '')}</p></div>
+            </div>
+            ${
+              Array.isArray(p3.followUpQuestions) && p3.followUpQuestions.length
+                ? `<div class="dive-subblock" style="margin-top:14px;"><h3>值得追问的问题</h3><ul>${p3.followUpQuestions.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+          </section>
+
+          ${renderQuickFeedbackRow(`paper:${p.slug}`, '这篇论文精读怎么样')}
+        </article>
+      </div>`;
+
+    bindQuickFeedback(root);
+    if (window.FolioState) window.FolioState.sync();
+  }
+
+  /* ── Page 8: OSS Architecture Deep Dive Archive & Reader ── */
+  async function renderOssPage(root) {
+    const params = new URLSearchParams(location.search);
+    const slug = params.get('slug') || '';
+
+    if (!slug) {
+      showLoading(root, '正在加载开源深拆归档...');
+      let items = [];
+      try {
+        const res = await window.FolioSync.pbFetch('/api/collections/oss_deep_dives/records?sort=-date&perPage=100', { auth: false });
+        items = res.items || [];
+      } catch (err) {
+        root.innerHTML = `<div class="empty-state" style="margin:48px 0;">暂未获取到开源深拆记录（${esc(err.message)}）。</div>`;
+        return;
+      }
+
+      const langs = ['全部', ...new Set(items.map((it) => it.lang).filter(Boolean))];
+      root.innerHTML = `
+        <div class="page-hero">
+          <div class="kicker tech">OSS DEEP DIVE · GitHub 源码架构深拆</div>
+          <h1 class="page-title">开源深拆</h1>
+          <p class="page-lead">取代泛泛的 Trending 风向标，100% 由你在「开源雷达」标下「感兴趣」的项目驱动，拉取 README、目录树与核心源码文件拆解设计（共 ${items.length} 个）。</p>
+        </div>
+        ${
+          !items.length
+            ? `<div class="dive-empty" style="margin:24px 0;"><div class="dive-empty-title">暂无已完成深拆的开源项目</div><p>在「今日刊」开源雷达标记感兴趣的项目后，次日会拉取真实源码与目录结构生成架构拆解。</p><a href="${withBase('/')}" class="inline-ext" style="margin-top:10px;">返回今日刊挑选项目 →</a></div>`
+            : `
+              <div class="filter-pills" id="oss-lang-filters" style="margin-bottom:22px;">
+                ${langs.map((l, i) => `<button type="button" class="filter-pill${i === 0 ? ' active' : ''}" data-lang="${esc(l)}">${esc(l)}</button>`).join('')}
+              </div>
+              <div class="dive-index-grid" id="oss-index-grid">
+                ${items
+                  .map(
+                    (o) => `
+                  <article class="dive-index-card" data-lang="${esc(o.lang || '')}">
+                    <div class="frontier-meta" style="margin-bottom:8px;">
+                      <span class="domain-tag">${esc(o.lang || 'OSS')}</span>
+                      ${o.stars ? `<span class="tag-mini">★ ${esc(o.stars)}</span>` : ''}
+                      <span class="edition-row-sub" style="font-family:var(--font-mono);">${esc(o.date)}</span>
+                    </div>
+                    <h2 class="dive-card-title dive-repo-title"><a href="${esc(ossHref(o.slug))}">${esc(o.repo)}</a></h2>
+                    <p class="dive-card-summary">${esc(o.problemAndFeatures?.oneLiner || '')}</p>
+                    <div class="dive-index-foot">
+                      <span class="edition-row-sub">已分析 ${(o.analyzedFiles || []).length} 个核心文件</span>
+                      <a href="${esc(ossHref(o.slug))}" class="inline-ext">查看源码拆解 →</a>
+                    </div>
+                  </article>`
+                  )
+                  .join('')}
+              </div>`
+        }`;
+
+      const lf = document.getElementById('oss-lang-filters');
+      if (lf) {
+        lf.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-lang]');
+          if (!btn) return;
+          const lang = btn.getAttribute('data-lang');
+          lf.querySelectorAll('.filter-pill').forEach((b) => b.classList.toggle('active', b === btn));
+          root.querySelectorAll('#oss-index-grid .dive-index-card').forEach((card) => {
+            card.style.display = lang === '全部' || card.getAttribute('data-lang') === lang ? '' : 'none';
+          });
+        });
+      }
+      return;
+    }
+
+    showLoading(root, '正在加载开源架构深拆...');
+    const safeFilter = encodeURIComponent(`slug="${slug.replace(/"/g, '\\"')}"`);
+    const res = await window.FolioSync.pbFetch(`/api/collections/oss_deep_dives/records?filter=${safeFilter}&perPage=1`, { auth: false });
+    const o = res.items && res.items[0];
+    if (!o) {
+      root.innerHTML = `<div class="empty-state" style="margin:48px 0;">未找到开源深拆「${esc(slug)}」。<br/><a href="${withBase('/oss/')}" class="inline-ext" style="margin-top:10px;">返回深拆目录 →</a></div>`;
+      return;
+    }
+
+    document.title = `${o.repo} | 开源深拆 · 晨纸`;
+    const pf = o.problemAndFeatures || {};
+    const arch = o.architecture || {};
+    const highlights = Array.isArray(o.codeHighlights) ? o.codeHighlights : [];
+    const tr = o.tradeoffs || {};
+    const analyzed = Array.isArray(o.analyzedFiles) ? o.analyzedFiles : [];
+
+    root.innerHTML = `
+      <div class="reader-shell">
+        <div class="reader-toolbar">
+          <a href="${withBase('/oss/')}" class="pager-link">${icon('arrow-left', 13)}<span>全部开源深拆</span></a>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            ${o.url ? `<a href="${esc(sanitizeUrl(o.url))}" target="_blank" rel="noopener noreferrer" class="pager-link"><span>打开 GitHub</span>${icon('external', 12)}</a>` : ''}
+            ${renderActionButtons({
+              itemKey: `oss_dive:${o.slug}`,
+              saveKind: 'oss_dive',
+              title: o.repo,
+              url: ossHref(o.slug),
+              meta: `开源深拆 · ${o.lang || ''} · ${o.date}`,
+              compact: true,
+            })}
+          </div>
+        </div>
+        <article class="reader-container dive-reader">
+          <header class="dive-header">
+            <div class="frontier-meta" style="margin-bottom:10px;">
+              <span class="domain-tag">${esc(o.lang || 'OSS')}</span>
+              ${o.stars ? `<span class="tag-mini">★ ${esc(o.stars)}</span>` : ''}
+              <span class="tag-mini">源码级架构拆解</span>
+            </div>
+            <h1 class="article-title dive-repo-title">${esc(o.repo)}</h1>
+            ${pf.oneLiner ? `<p class="article-subtitle">${esc(pf.oneLiner)}</p>` : ''}
+            <div class="article-byline">
+              <span>拆解日期：${formatDateCN(o.date)}</span>
+              ${o.queuedFromDate ? `<span>·</span><span>预约自：${esc(o.queuedFromDate)}</span>` : ''}
+              <span>·</span><span>已分析 ${analyzed.length} 个核心文件</span>
+            </div>
+            ${analyzed.length ? `<div class="analyzed-files-row">${analyzed.map((f) => `<code>${esc(f)}</code>`).join('')}</div>` : ''}
+          </header>
+
+          <section class="dive-pass">
+            <div class="dive-pass-head">
+              <span class="frontier-num">01</span>
+              <h2>问题背景与核心功能</h2>
+            </div>
+            <div class="dive-kv-grid">
+              <div class="dive-kv"><span class="dive-kv-lbl">解决的痛点</span><p>${esc(pf.painPoint || '')}</p></div>
+              <div class="dive-kv"><span class="dive-kv-lbl">适用人群</span><p>${esc(pf.targetUsers || '')}</p></div>
+            </div>
+            ${
+              Array.isArray(pf.coreFeatures) && pf.coreFeatures.length
+                ? `<div class="dive-subblock" style="margin-top:14px;"><h3>核心能力</h3><ul>${pf.coreFeatures.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+          </section>
+
+          <section class="dive-pass">
+            <div class="dive-pass-head">
+              <span class="frontier-num">02</span>
+              <h2>模块架构与数据流</h2>
+            </div>
+            ${arch.overview ? `<p class="dive-prose">${esc(arch.overview)}</p>` : ''}
+            ${
+              Array.isArray(arch.modules) && arch.modules.length
+                ? `<div class="dive-subblock">
+                    <h3>核心模块职责</h3>
+                    <div class="dive-table-wrap">
+                      <table class="dive-table">
+                        <thead><tr><th>模块</th><th>路径</th><th>职责</th></tr></thead>
+                        <tbody>
+                          ${arch.modules.map((m) => `<tr><td><strong>${esc(m.name)}</strong></td><td><code>${esc(m.path)}</code></td><td>${esc(m.responsibility)}</td></tr>`).join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>`
+                : ''
+            }
+            ${arch.dataFlow ? `<div class="dive-subblock"><h3>关键数据流</h3><p class="dive-prose">${esc(arch.dataFlow)}</p></div>` : ''}
+            ${
+              Array.isArray(arch.designDecisions) && arch.designDecisions.length
+                ? `<div class="dive-subblock"><h3>值得借鉴的设计权衡</h3><ul>${arch.designDecisions.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+          </section>
+
+          <section class="dive-pass">
+            <div class="dive-pass-head">
+              <span class="frontier-num">03</span>
+              <h2>核心源码实现细节</h2>
+            </div>
+            <div class="code-highlight-list">
+              ${highlights
+                .map(
+                  (h) => `
+                <div class="code-highlight-item">
+                  <div class="code-highlight-head">
+                    <code>${esc(h.file)}</code>
+                    <span class="code-symbol">${esc(h.symbol)}</span>
+                  </div>
+                  <p>${esc(h.insight)}</p>
+                </div>`
+                )
+                .join('')}
+            </div>
+          </section>
+
+          <section class="dive-pass">
+            <div class="dive-pass-head">
+              <span class="frontier-num">04</span>
+              <h2>局限、接入成本与个人启发</h2>
+            </div>
+            ${
+              Array.isArray(tr.limitations) && tr.limitations.length
+                ? `<div class="dive-subblock"><h3>当前局限</h3><ul>${tr.limitations.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+            <div class="dive-kv-grid" style="margin-top:14px;">
+              <div class="dive-kv"><span class="dive-kv-lbl">接入/迁移成本</span><p>${esc(tr.adoptionCost || '')}</p></div>
+              <div class="dive-kv"><span class="dive-kv-lbl">与同类方案对比</span><p>${esc(tr.alternativesCompare || '')}</p></div>
+              <div class="dive-kv dive-kv-accent" style="grid-column:1 / -1;"><span class="dive-kv-lbl">对我的启发</span><p>${esc(tr.personalTakeaway || '')}</p></div>
+            </div>
+          </section>
+
+          ${renderQuickFeedbackRow(`oss:${o.repo}`, '这篇开源深拆怎么样')}
+        </article>
+      </div>`;
+
+    bindQuickFeedback(root);
+    if (window.FolioState) window.FolioState.sync();
+  }
+
   async function bootCurrentPage() {
     const root = document.querySelector('[data-folio-page]');
     if (!root) return;
@@ -1282,6 +2204,8 @@
       try {
         if (pageType === 'edition') await renderEditionPage(root);
         else if (pageType === 'read') await renderReadPage(root);
+        else if (pageType === 'paper') await renderPaperPage(root);
+        else if (pageType === 'oss') await renderOssPage(root);
         else if (pageType === 'editions') await renderEditionsPage(root);
         else if (pageType === 'research') await renderResearchPage(root);
         else if (pageType === 'archive') await renderArchivePage(root);
@@ -1297,7 +2221,9 @@
     bootCurrentPage();
     window.addEventListener('folio:sync-auth-change', () => {
       const root = document.querySelector('[data-folio-page]');
-      if (root && root.querySelector('.shell-error')) {
+      if (!root) return;
+      const pt = root.getAttribute('data-folio-page');
+      if (root.querySelector('.shell-error') || pt === 'edition') {
         bootCurrentPage();
       }
     });

@@ -1,8 +1,10 @@
-const CACHE_NAME = 'daily-folio-shell-v4';
+const CACHE_NAME = 'daily-folio-shell-v5';
 const CORE_PATHS = [
   './',
   './edition/',
   './read/',
+  './paper/',
+  './oss/',
   './editions/',
   './research/',
   './saved/',
