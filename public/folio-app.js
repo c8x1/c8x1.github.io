@@ -197,14 +197,14 @@
       </aside>`;
   }
 
-  function renderParableReveal(meta) {
+  function renderParableReveal(meta, isOpen = false) {
     if (!meta) return '';
     return `
-      <section class="parable-reveal">
+      <section class="parable-reveal${isOpen ? ' is-open' : ''}">
         <div class="reveal-sealed">
           <div class="kicker muted" style="justify-content:center;">谜底已密封 · 读完故事再揭晓</div>
           <p class="reveal-prompt">这篇寓言背后对应一个跨学科核心概念。你猜到它是什么了吗？</p>
-          <button type="button" class="reveal-btn" data-reveal-toggle aria-expanded="false">
+          <button type="button" class="reveal-btn" data-reveal-toggle aria-expanded="${isOpen ? 'true' : 'false'}">
             ${icon('unlock', 15)}
             <span>揭晓概念谜底</span>
           </button>
@@ -422,6 +422,8 @@
 
   let activeRadarResizeObserver = null;
   let activeRadarResizeHandler = null;
+  let activeEditionStateHandler = null;
+  let activeReadStateHandler = null;
 
   /* ── Page 1: Today / Specific Edition (v4.2 Broadsheet) ── */
   async function renderEditionPage(root) {
@@ -437,6 +439,10 @@
     if (activeRadarResizeHandler) {
       window.removeEventListener('resize', activeRadarResizeHandler);
       activeRadarResizeHandler = null;
+    }
+    if (activeEditionStateHandler) {
+      window.removeEventListener('folio:state-change', activeEditionStateHandler);
+      activeEditionStateHandler = null;
     }
 
     const listRes = await window.FolioSync.pbFetch(
@@ -528,6 +534,7 @@
     });
 
     let leadHtml = '';
+    let syncHomeParablePanel = null;
     if (isSunday) {
       const refs = Array.isArray(edition.featured.topRadarRefs) ? edition.featured.topRadarRefs : [];
       const ddType = edition.featured.recommendedDeepDiveType || '';
@@ -583,16 +590,17 @@
     } else if (featuredArticle) {
       const aHref = articleHref(featuredArticle.slug);
       const isParable = featuredArticle.type === 'parable';
-      // Spoiler guard: NEVER render concept, conceptCn, domain, domainCn, noteCn, or noteEn here!
+      // Spoiler guard: NEVER render concept, conceptCn, domain, domainCn, noteCn, or noteEn while unread!
       const pMeta = featuredArticle.parableMeta || null;
-      const rightPanel =
-        !isParable && featuredArticle.brief
-          ? renderBriefBox(featuredArticle.brief)
-          : `
+      const articleItemKey = `article:${featuredArticle.slug}`;
+      const isArticleRead = () => Boolean(window.FolioState && window.FolioState.load().read[articleItemKey]);
+      const renderParableSidePanel = (revealed) => {
+        if (!revealed || !pMeta) {
+          return `
             <aside class="parable-teaser-box">
               <div class="parable-teaser-title">${icon('lock', 15)}<span>先读故事，再拆概念盲盒</span></div>
               <p class="parable-teaser-text">
-                首页刻意隐藏了本篇对应的学科与概念名称。花 ${esc(featuredArticle.readMinutes)} 分钟读完故事后，正文末尾可以一键揭晓概念中英名、核心机制与映射边界。
+                首页刻意隐藏了本篇对应的学科与概念名称。花 ${esc(featuredArticle.readMinutes)} 分钟读完故事后，标记「已读」或进入正文末尾即可揭晓概念中英名、核心机制与映射边界。
               </p>
               ${
                 pMeta
@@ -604,6 +612,40 @@
                   : ''
               }
             </aside>`;
+        }
+        return `
+          <aside class="parable-teaser-box is-revealed">
+            <div class="parable-teaser-title is-revealed">${icon('unlock', 15)}<span>已读 · 概念谜底已揭晓</span></div>
+            <div class="parable-reveal-domain">${esc(pMeta.domainCn || '')}${pMeta.domain ? ` · ${esc(pMeta.domain)}` : ''}</div>
+            <div class="parable-reveal-concept">
+              <span class="parable-reveal-cn">${esc(pMeta.conceptCn || '')}</span>
+              ${pMeta.concept ? `<span class="parable-reveal-en">${esc(pMeta.concept)}</span>` : ''}
+            </div>
+            <p class="parable-reveal-note">${esc(pMeta.noteCn || '')}</p>
+            <div class="parable-meta-tags">
+              ${pMeta.perspective ? `<span class="meta-pill">视角：${esc(pMeta.perspective)}</span>` : ''}
+              ${pMeta.worldSetting ? `<span class="meta-pill">世界观：${esc(pMeta.worldSetting)}</span>` : ''}
+              ${pMeta.model ? `<span class="meta-pill">生成：${esc(pMeta.model)}</span>` : ''}
+              <span class="meta-pill">双语对照</span>
+            </div>
+          </aside>`;
+      };
+      const initialRead = isParable && isArticleRead();
+      if (isParable) {
+        syncHomeParablePanel = () => {
+          const read = isArticleRead();
+          const panel = document.getElementById('home-parable-panel');
+          if (panel) panel.innerHTML = renderParableSidePanel(read);
+          const kickerStatus = document.getElementById('home-parable-kicker-status');
+          if (kickerStatus) kickerStatus.textContent = read ? '谜底已揭晓' : '谜底待揭晓';
+          const ctaLabel = document.getElementById('home-parable-cta-label');
+          if (ctaLabel) ctaLabel.textContent = read ? '重读故事 · 查看双语注解' : '开始阅读 · 读后揭晓';
+        };
+      }
+      const rightPanel =
+        !isParable && featuredArticle.brief
+          ? renderBriefBox(featuredArticle.brief)
+          : renderParableSidePanel(initialRead);
 
       leadHtml = `
         <div class="feature-grid" id="feature-${esc(featuredArticle.slug)}" data-item-card>
@@ -612,7 +654,7 @@
               <span>${isParable ? '概念寓言' : '双语精选'}</span>
               <span>·</span>
               <span>约 ${esc(featuredArticle.readMinutes)} 分钟</span>
-              ${isParable ? '<span>·</span><span>谜底待揭晓</span>' : ''}
+              ${isParable ? `<span>·</span><span id="home-parable-kicker-status">${initialRead ? '谜底已揭晓' : '谜底待揭晓'}</span>` : ''}
             </div>
             <h1 class="feature-title"><a href="${esc(aHref)}">${esc(featuredArticle.title)}</a></h1>
             ${!isParable && featuredArticle.titleEn ? `<p class="feature-title-en">${esc(featuredArticle.titleEn)}</p>` : ''}
@@ -625,11 +667,11 @@
             <p class="feature-summary">${esc(featuredArticle.summary)}</p>
             <div class="feature-cta-row">
               <a href="${esc(aHref)}" class="cta-primary">
-                <span>${isParable ? '开始阅读 · 读后揭晓' : '展开双语全文'}</span>
+                <span id="home-parable-cta-label">${isParable ? (initialRead ? '重读故事 · 查看双语注解' : '开始阅读 · 读后揭晓') : '展开双语全文'}</span>
                 ${icon('arrow-right', 15)}
               </a>
               ${renderActionButtons({
-                itemKey: `article:${featuredArticle.slug}`,
+                itemKey: articleItemKey,
                 saveKind: 'article',
                 title: featuredArticle.title,
                 url: aHref,
@@ -638,7 +680,7 @@
               })}
             </div>
           </div>
-          <div>${rightPanel}</div>
+          <div id="home-parable-panel">${rightPanel}</div>
         </div>`;
     }
 
@@ -1298,11 +1340,21 @@
       });
     }
 
+    if (syncHomeParablePanel) {
+      activeEditionStateHandler = () => syncHomeParablePanel();
+      window.addEventListener('folio:state-change', activeEditionStateHandler);
+      syncHomeParablePanel();
+    }
+
     if (window.FolioState) window.FolioState.sync();
   }
 
   /* ── Page 2: Article / Parable Reader ── */
   async function renderReadPage(root) {
+    if (activeReadStateHandler) {
+      window.removeEventListener('folio:state-change', activeReadStateHandler);
+      activeReadStateHandler = null;
+    }
     const params = new URLSearchParams(location.search);
     const slug = params.get('slug') || '';
     const toolbar = document.getElementById('reader-toolbar');
@@ -1358,6 +1410,7 @@
       });
     }
 
+    const initialArticleRead = Boolean(window.FolioState && window.FolioState.load().read[`article:${article.slug}`]);
     root.innerHTML = `
       <header class="article-head">
         <div class="kicker">
@@ -1401,12 +1454,25 @@
           )
           .join('')}
       </div>
-      ${isParable && article.parableMeta ? renderParableReveal(article.parableMeta) : ''}
+      ${isParable && article.parableMeta ? renderParableReveal(article.parableMeta, initialArticleRead) : ''}
       ${
         article.originalUrl
           ? `<div class="source-callout"><strong>原始出处：</strong><a href="${esc(sanitizeUrl(article.originalUrl))}" target="_blank" rel="noopener noreferrer" class="inline-ext">${esc(article.originalUrl)}</a></div>`
           : ''
       }`;
+
+    if (isParable && article.parableMeta) {
+      const articleKey = `article:${article.slug}`;
+      activeReadStateHandler = () => {
+        const box = root.querySelector('.parable-reveal');
+        if (!box) return;
+        const read = Boolean(window.FolioState && window.FolioState.load().read[articleKey]);
+        box.classList.toggle('is-open', read);
+        const btn = box.querySelector('[data-reveal-toggle]');
+        if (btn) btn.setAttribute('aria-expanded', read ? 'true' : 'false');
+      };
+      window.addEventListener('folio:state-change', activeReadStateHandler);
+    }
 
     if (navRoot) {
       navRoot.innerHTML = `
