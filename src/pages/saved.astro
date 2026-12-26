@@ -66,7 +66,7 @@ import Icon from '../components/Icon.astro';
               <h3>待精读论文队列（FIFO）</h3>
               <span class="tag-mini" id="q-paper-count">0</span>
             </div>
-            <p class="queue-panel-note">每日最多消费队首 1 篇，生成李沐三遍法精读。</p>
+            <p class="queue-panel-note">每小时轮询检查，自动拉取队首生成李沐三遍法精读。</p>
             <div id="q-paper-list" class="queue-list"></div>
           </div>
 
@@ -76,7 +76,7 @@ import Icon from '../components/Icon.astro';
               <h3>待深拆开源队列（FIFO）</h3>
               <span class="tag-mini" id="q-oss-count">0</span>
             </div>
-            <p class="queue-panel-note">每日最多消费队首 1 个，拉取源码拆解架构。</p>
+            <p class="queue-panel-note">每小时轮询检查，自动拉取源码拆解架构。</p>
             <div id="q-oss-list" class="queue-list"></div>
           </div>
         </div>
@@ -259,7 +259,7 @@ import Icon from '../components/Icon.astro';
                 return (
                   '<div class="queue-row">' +
                   '<div class="queue-row-main">' +
-                  '<span class="frontier-num">#' + (idx + 1) + (idx === 0 ? ' 明日' : '') + '</span> ' +
+                  '<span class="frontier-num">#' + (idx + 1) + (idx === 0 ? ' 待下一轮轮询' : '') + '</span> ' +
                   '<a class="queue-link" href="' + esc(r.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(r.title) + '</a>' +
                   '</div>' +
                   '<button type="button" class="chip-btn chip-compact" data-rx-del-type="paper" data-rx-del-id="' + esc(r.targetId) + '">取消</button>' +
@@ -276,7 +276,7 @@ import Icon from '../components/Icon.astro';
                 return (
                   '<div class="queue-row">' +
                   '<div class="queue-row-main">' +
-                  '<span class="frontier-num">#' + (idx + 1) + (idx === 0 ? ' 明日' : '') + '</span> ' +
+                  '<span class="frontier-num">#' + (idx + 1) + (idx === 0 ? ' 待下一轮轮询' : '') + '</span> ' +
                   '<a class="queue-link oss-repo" href="' + esc(r.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(r.title) + '</a>' +
                   '</div>' +
                   '<button type="button" class="chip-btn chip-compact" data-rx-del-type="oss" data-rx-del-id="' + esc(r.targetId) + '">取消</button>' +
