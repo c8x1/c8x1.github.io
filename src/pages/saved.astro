@@ -5,20 +5,20 @@ import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 ---
 
-<BaseLayout title="收藏、队列与品味库 | 晨纸 · Daily Folio">
+<BaseLayout title="收藏、队列与偏好 | 晨纸 · Daily Folio">
   <Masthead active="saved" />
 
   <main class="container">
     <div class="page-hero">
-      <div class="kicker">SAVED · QUEUES · TASTE KNOWLEDGE BASE</div>
-      <h1 class="page-title">收藏、队列与品味库</h1>
+      <div class="kicker">SAVED · QUEUES · PREFERENCES</div>
+      <h1 class="page-title">收藏、队列与偏好</h1>
       <p class="page-lead">
-        一处管理三大预约队列（寓言延迟孵化池 / 待精读论文 / 待深拆开源）、个人品味知识库四象限、细粒度反馈日志与跨端同步收藏夹。
+        管理待读概念、论文与开源队列、个人阅读偏好、反馈记录与收藏夹。
       </p>
       <div class="saved-anchor-bar">
-        <a href="#queues" class="chip-btn chip-compact">三大队列</a>
-        <a href="#taste" class="chip-btn chip-compact">品味知识库</a>
-        <a href="#feedback" class="chip-btn chip-compact">反馈日志</a>
+        <a href="#queues" class="chip-btn chip-compact">队列</a>
+        <a href="#taste" class="chip-btn chip-compact">偏好画像</a>
+        <a href="#feedback" class="chip-btn chip-compact">反馈记录</a>
         <a href="#saved" class="chip-btn chip-compact">收藏夹</a>
       </div>
     </div>
@@ -27,14 +27,14 @@ import Icon from '../components/Icon.astro';
     <section id="queues" class="saved-console-section" aria-label="三大个人队列">
       <div class="section-bar">
         <h2 class="section-heading">
-          <span>三大个人队列</span>
-          <span class="sub">延迟随机盲盒 + 双 FIFO 深读队列</span>
+          <span>待读队列</span>
+          <span class="sub">概念储备与深读清单</span>
         </h2>
         <button type="button" class="pager-link" id="idea-login-hint-btn" style="display:none;">登录云同步启用</button>
       </div>
 
       <div id="queues-logged-out" class="legacy-notice">
-        尚未连接 PocketBase 云同步。点击右上角「云同步」登录后，即可查看和管理寓言孵化池、待精读论文队列、待深拆开源队列以及个人品味知识库。
+        登录云同步后即可查看和管理概念储备、待精读论文、待深拆开源与偏好画像。
       </div>
 
       <div id="queues-logged-in" style="display:none;">
@@ -42,10 +42,10 @@ import Icon from '../components/Icon.astro';
           <!-- Queue 1: Parable Delayed Incubation Pool -->
           <div class="queue-panel">
             <div class="queue-panel-head">
-              <h3>寓言延迟孵化池</h3>
+              <h3>概念储备</h3>
               <span class="tag-mini" id="q-parable-count">0</span>
             </div>
-            <p class="queue-panel-note">隐藏确切解锁日期与出菜顺序，成熟后随机抽取。</p>
+            <p class="queue-panel-note">已选概念将在后续刊期中随机编排出现。</p>
             <form id="idea-form" class="queue-mini-form">
               <select id="idea-kind" class="search-input" style="max-width:110px;padding-left:8px;">
                 <option value="parable_concept">寓言概念</option>
@@ -54,7 +54,7 @@ import Icon from '../components/Icon.astro';
               </select>
               <input type="text" id="idea-title" class="search-input" placeholder="概念名 / 标题..." required />
               <input type="text" id="idea-subtitle" class="search-input" style="max-width:120px;padding-left:8px;" placeholder="中文名（可选）" />
-              <button type="submit" class="chip-btn is-like">入池</button>
+              <button type="submit" class="chip-btn is-like">加入</button>
             </form>
             <div id="idea-feedback" class="edition-row-sub" style="margin:6px 0;"></div>
             <div id="idea-list" class="queue-list"></div>
@@ -63,20 +63,20 @@ import Icon from '../components/Icon.astro';
           <!-- Queue 2: Pending Paper Deep-Read FIFO Queue -->
           <div class="queue-panel">
             <div class="queue-panel-head">
-              <h3>待精读论文队列（FIFO）</h3>
+              <h3>待精读论文</h3>
               <span class="tag-mini" id="q-paper-count">0</span>
             </div>
-            <p class="queue-panel-note">每小时轮询检查，自动拉取队首生成李沐三遍法精读。</p>
+            <p class="queue-panel-note">已标记感兴趣的论文按顺序整理为技术简报。</p>
             <div id="q-paper-list" class="queue-list"></div>
           </div>
 
           <!-- Queue 3: Pending OSS Deep-Dive FIFO Queue -->
           <div class="queue-panel">
             <div class="queue-panel-head">
-              <h3>待深拆开源队列（FIFO）</h3>
+              <h3>待深拆开源</h3>
               <span class="tag-mini" id="q-oss-count">0</span>
             </div>
-            <p class="queue-panel-note">每小时轮询检查，自动拉取源码拆解架构。</p>
+            <p class="queue-panel-note">已标记感兴趣的项目按顺序整理为架构简报。</p>
             <div id="q-oss-list" class="queue-list"></div>
           </div>
         </div>
@@ -84,49 +84,49 @@ import Icon from '../components/Icon.astro';
     </section>
 
     <!-- Section 2: 4-Quadrant Personal Taste Knowledge Base -->
-    <section id="taste" class="saved-console-section" aria-label="个人品味知识库">
+    <section id="taste" class="saved-console-section" aria-label="个人偏好画像">
       <div class="section-bar">
         <h2 class="section-heading">
-          <span>个人品味知识库</span>
-          <span class="sub" id="taste-meta-label">长期权重与近 14 天动态焦点分层</span>
+          <span>偏好画像</span>
+          <span class="sub" id="taste-meta-label">领域权重与近期关注焦点</span>
         </h2>
-        <button type="button" class="chip-btn" id="taste-edit-toggle" style="display:none;">编辑画像</button>
+        <button type="button" class="chip-btn" id="taste-edit-toggle" style="display:none;">编辑</button>
       </div>
-      <div id="taste-logged-out" class="edition-row-sub">登录云同步后可查看并直接微调品味知识库。</div>
+      <div id="taste-logged-out" class="edition-row-sub">登录云同步后可查看并调整偏好。</div>
       <div id="taste-view" style="display:none;"></div>
       <form id="taste-editor" class="taste-editor" style="display:none;">
         <div class="taste-editor-grid">
           <label>
-            <span>长期领域权重（JSON 对象）</span>
+            <span>领域权重（JSON）</span>
             <textarea id="te-weights" class="search-input taste-textarea" rows="5"></textarea>
           </label>
           <label>
-            <span>编辑部偏好准则（每行一条）</span>
+            <span>偏好准则（每行一条）</span>
             <textarea id="te-rules" class="search-input taste-textarea" rows="5"></textarea>
           </label>
           <label>
-            <span>避雷红线（每行一条）</span>
+            <span>避雷项（每行一条）</span>
             <textarea id="te-avoid" class="search-input taste-textarea" rows="4"></textarea>
           </label>
           <label>
-            <span>Prompt 浓缩摘要（summaryPromptBlock）</span>
+            <span>偏好摘要</span>
             <textarea id="te-summary" class="search-input taste-textarea" rows="4"></textarea>
           </label>
         </div>
         <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
-          <button type="submit" class="cta-primary" style="padding:8px 18px;">保存品味库</button>
+          <button type="submit" class="cta-primary" style="padding:8px 18px;">保存</button>
           <button type="button" class="pager-link" id="taste-edit-cancel">取消</button>
           <span class="edition-row-sub" id="taste-save-status"></span>
         </div>
       </form>
     </section>
 
-    <!-- Section 3: Recent Fine-Grained Feedback Log -->
-    <section id="feedback" class="saved-console-section" aria-label="细粒度反馈日志">
+    <!-- Section 3: Recent Feedback Log -->
+    <section id="feedback" class="saved-console-section" aria-label="反馈记录">
       <div class="section-bar">
         <h2 class="section-heading">
-          <span>细粒度反馈日志</span>
-          <span class="sub">自动增量凝练进品味知识库与网站迭代 Backlog</span>
+          <span>反馈记录</span>
+          <span class="sub">内容偏好与阅读体验建议</span>
         </h2>
       </div>
       <div id="fb-logged-out" class="edition-row-sub">登录云同步后可查看或补录反馈。</div>
@@ -176,7 +176,7 @@ import Icon from '../components/Icon.astro';
     (function () {
       var KIND_LABELS = {
         article: '主菜文章 / 寓言',
-        paper: '论文精读（三遍法）',
+        paper: '论文精读',
         oss_dive: '开源架构深拆',
         frontier: '前沿雷达',
         oss: '开源项目',
@@ -211,7 +211,7 @@ import Icon from '../components/Icon.astro';
             var active = items.filter(function (it) { return it.status === 'queued'; });
             document.getElementById('q-parable-count').textContent = active.length;
             if (!active.length) {
-              root.innerHTML = '<div class="edition-row-sub">孵化池为空，将由 AI 按品味库从 277 概念池兜底。</div>';
+              root.innerHTML = '<div class="edition-row-sub">暂无自选概念。</div>';
               return;
             }
             var html = '';
@@ -219,7 +219,7 @@ import Icon from '../components/Icon.astro';
               var isMature = !it.eligibleAfter || String(it.eligibleAfter) <= todayStr;
               // ANTI-SPOILER: NEVER render exact eligibleAfter or selectedFromDate!
               var statusLabel = it.kind === 'parable_concept'
-                ? (isMature ? '已成熟待抽' : '孵化中')
+                ? (isMature ? '已就绪' : '筹备中')
                 : '待处理';
               html += '<div class="queue-row">';
               html += '<div class="queue-row-main">';
@@ -253,13 +253,13 @@ import Icon from '../components/Icon.astro';
 
             var pRoot = document.getElementById('q-paper-list');
             if (!pendingPapers.length) {
-              pRoot.innerHTML = '<div class="edition-row-sub">队列为空（今日留白，不强推）。</div>';
+              pRoot.innerHTML = '<div class="edition-row-sub">暂无待精读论文。</div>';
             } else {
               pRoot.innerHTML = pendingPapers.map(function (r, idx) {
                 return (
                   '<div class="queue-row">' +
                   '<div class="queue-row-main">' +
-                  '<span class="frontier-num">#' + (idx + 1) + (idx === 0 ? ' 待下一轮轮询' : '') + '</span> ' +
+                  '<span class="frontier-num">#' + (idx + 1) + (idx === 0 ? ' 优先' : '') + '</span> ' +
                   '<a class="queue-link" href="' + esc(r.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(r.title) + '</a>' +
                   '</div>' +
                   '<button type="button" class="chip-btn chip-compact" data-rx-del-type="paper" data-rx-del-id="' + esc(r.targetId) + '">取消</button>' +
@@ -270,13 +270,13 @@ import Icon from '../components/Icon.astro';
 
             var oRoot = document.getElementById('q-oss-list');
             if (!pendingOss.length) {
-              oRoot.innerHTML = '<div class="edition-row-sub">队列为空（今日留白，不硬塞）。</div>';
+              oRoot.innerHTML = '<div class="edition-row-sub">暂无待深拆项目。</div>';
             } else {
               oRoot.innerHTML = pendingOss.map(function (r, idx) {
                 return (
                   '<div class="queue-row">' +
                   '<div class="queue-row-main">' +
-                  '<span class="frontier-num">#' + (idx + 1) + (idx === 0 ? ' 待下一轮轮询' : '') + '</span> ' +
+                  '<span class="frontier-num">#' + (idx + 1) + (idx === 0 ? ' 优先' : '') + '</span> ' +
                   '<a class="queue-link oss-repo" href="' + esc(r.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(r.title) + '</a>' +
                   '</div>' +
                   '<button type="button" class="chip-btn chip-compact" data-rx-del-type="oss" data-rx-del-id="' + esc(r.targetId) + '">取消</button>' +
@@ -306,11 +306,11 @@ import Icon from '../components/Icon.astro';
             var metaEl = document.getElementById('taste-meta-label');
             var viewEl = document.getElementById('taste-view');
             if (!prof) {
-              metaEl.textContent = '尚未完成首次凝练（运行 distill-taste 或点击右上编辑）';
-              viewEl.innerHTML = '<div class="edition-row-sub">暂未生成云端品味画像，提交任意反馈或标记感兴趣/不感兴趣后将在下次每日管线自动凝练。</div>';
+              metaEl.textContent = '尚未生成偏好画像';
+              viewEl.innerHTML = '<div class="edition-row-sub">暂未生成偏好记录，标记感兴趣或不感兴趣、提交反馈后会自动更新，也可点击右上角「编辑」。</div>';
               return;
             }
-            metaEl.textContent = 'v' + (prof.version || 1) + (prof.lastDistilledAt ? ' · 上次凝练 ' + prof.lastDistilledAt : '');
+            metaEl.textContent = 'v' + (prof.version || 1) + (prof.lastDistilledAt ? ' · 更新于 ' + prof.lastDistilledAt : '');
             var dw = prof.domainWeights || {};
             var focus = Array.isArray(prof.recentFocus) ? prof.recentFocus : [];
             var rules = Array.isArray(prof.editorialRules) ? prof.editorialRules : [];
@@ -330,39 +330,39 @@ import Icon from '../components/Icon.astro';
 
             var focusHtml = focus.length
               ? '<ul>' + focus.map(function (f) {
-                  return '<li><strong>' + esc(f.topic) + '</strong>：' + esc(f.note || '') + (f.expiresAt ? ' <span class="edition-row-sub">(' + esc(f.expiresAt) + ' 衰减)</span>' : '') + '</li>';
+                  return '<li><strong>' + esc(f.topic) + '</strong>：' + esc(f.note || '') + (f.expiresAt ? ' <span class="edition-row-sub">(' + esc(f.expiresAt) + ' 到期)</span>' : '') + '</li>';
                 }).join('') + '</ul>'
-              : '<div class="edition-row-sub">近 14 天暂无短期聚焦标签。</div>';
+              : '<div class="edition-row-sub">近期暂无聚焦标签。</div>';
 
             var rulesHtml = rules.length
               ? '<ul>' + rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>'
-              : '<div class="edition-row-sub">暂无稳定偏好准则。</div>';
+              : '<div class="edition-row-sub">暂无偏好准则。</div>';
 
             var avoidHtml = '';
             if (avoid.length) {
-              avoidHtml += '<div class="taste-sub-label">避雷红线</div><ul>' + avoid.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
+              avoidHtml += '<div class="taste-sub-label">避雷项</div><ul>' + avoid.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
             } else {
               avoidHtml += '<div class="edition-row-sub">暂无避雷项。</div>';
             }
             if (backlog.length) {
-              avoidHtml += '<div class="taste-sub-label" style="margin-top:10px;">网站流程迭代 Backlog</div><ul>' + backlog.map(function (b) {
+              avoidHtml += '<div class="taste-sub-label" style="margin-top:10px;">待优化事项</div><ul>' + backlog.map(function (b) {
                 return '<li><span class="tag-mini">' + esc(b.status || 'open') + '</span> ' + esc(b.note) + '</li>';
               }).join('') + '</ul>';
             }
 
             viewEl.innerHTML =
               '<div class="taste-quad-grid">' +
-              '<div class="taste-quad"><h3>长期领域权重</h3>' + weightsHtml + '</div>' +
-              '<div class="taste-quad"><h3>近 14 天动态焦点</h3>' + focusHtml + '</div>' +
-              '<div class="taste-quad"><h3>编辑部偏好准则</h3>' + rulesHtml + '</div>' +
-              '<div class="taste-quad"><h3>避雷红线与流程 Backlog</h3>' + avoidHtml + '</div>' +
+              '<div class="taste-quad"><h3>领域权重</h3>' + weightsHtml + '</div>' +
+              '<div class="taste-quad"><h3>近期聚焦</h3>' + focusHtml + '</div>' +
+              '<div class="taste-quad"><h3>偏好准则</h3>' + rulesHtml + '</div>' +
+              '<div class="taste-quad"><h3>避雷与待办</h3>' + avoidHtml + '</div>' +
               '</div>' +
               (prof.summaryPromptBlock
-                ? '<div class="taste-prompt-preview"><strong>注入生成 Prompt 的浓缩摘要：</strong>' + esc(prof.summaryPromptBlock) + '</div>'
+                ? '<div class="taste-prompt-preview"><strong>当前摘要：</strong>' + esc(prof.summaryPromptBlock) + '</div>'
                 : '');
           })
           .catch(function (err) {
-            document.getElementById('taste-view').innerHTML = '<div class="sync-error">读取品味库失败：' + esc(err.message) + '</div>';
+            document.getElementById('taste-view').innerHTML = '<div class="sync-error">读取偏好画像失败：' + esc(err.message) + '</div>';
           });
       }
 
@@ -386,7 +386,7 @@ import Icon from '../components/Icon.astro';
                 '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">' +
                 '<span class="domain-tag">' + esc(f.category) + '</span>' +
                 '<span class="edition-row-sub" style="font-family:var(--font-mono);">' + esc(f.date) + '</span>' +
-                '<span class="tag-mini">' + (f.distilled ? '已凝练' : '待凝练') + '</span>' +
+                '<span class="tag-mini">' + (f.distilled ? '已整理' : '待处理') + '</span>' +
                 (f.targetRef ? '<span class="edition-row-sub">' + esc(f.targetRef) + '</span>' : '') +
                 '</div>' +
                 '<div style="font-size:13.5px;">' + esc(f.text) + '</div>' +
@@ -417,7 +417,7 @@ import Icon from '../components/Icon.astro';
           .then(function () {
             document.getElementById('idea-title').value = '';
             document.getElementById('idea-subtitle').value = '';
-            fb.textContent = '已加入延迟孵化池（随机 7–15 天后盲盒解锁）。';
+            fb.textContent = '已加入储备清单。';
             renderQueues();
           })
           .catch(function (err) {
@@ -496,7 +496,7 @@ import Icon from '../components/Icon.astro';
         })
           .then(function () {
             input.value = '';
-            st.textContent = '已提交反馈，将在下次每日管线自动凝练。';
+            st.textContent = '已记录。';
             renderFeedbackLog();
           })
           .catch(function (err) {

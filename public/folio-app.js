@@ -218,7 +218,6 @@
           <div class="reveal-meta-row">
             ${meta.perspective ? `<span class="meta-pill">视角：${esc(meta.perspective)}</span>` : ''}
             ${meta.worldSetting ? `<span class="meta-pill">世界观：${esc(meta.worldSetting)}</span>` : ''}
-            ${meta.model ? `<span class="meta-pill">生成：${esc(meta.model)}</span>` : ''}
           </div>
         </div>
       </section>`;
@@ -544,16 +543,16 @@
         sideCard = `
           <aside class="brief-box">
             <div class="brief-label">周日深读 · 论文精读推荐</div>
-            <h2 class="brief-thesis">本周精选论文精读（李沐三遍法）</h2>
-            <p class="feature-summary" style="font-size:14.5px;margin-bottom:16px;">回顾你此前亲手预约并完成精读的高价值论文。</p>
+            <h2 class="brief-thesis">本周精选论文简报</h2>
+            <p class="feature-summary" style="font-size:14.5px;margin-bottom:16px;">回顾本周值得重温的技术简报与实验对比。</p>
             <a href="${esc(paperHref(ddSlug))}" class="cta-primary"><span>打开精读</span>${icon('arrow-right', 15)}</a>
           </aside>`;
       } else if (ddType === 'oss' && ddSlug) {
         sideCard = `
           <aside class="brief-box">
             <div class="brief-label">周日深读 · 开源深拆推荐</div>
-            <h2 class="brief-thesis">本周精选 GitHub 源码架构深拆</h2>
-            <p class="feature-summary" style="font-size:14.5px;margin-bottom:16px;">重温基于真实目录树与核心入口源码拆解的项目。</p>
+            <h2 class="brief-thesis">本周精选开源架构简报</h2>
+            <p class="feature-summary" style="font-size:14.5px;margin-bottom:16px;">重温本周架构框图与关键实现拆解。</p>
             <a href="${esc(ossHref(ddSlug))}" class="cta-primary"><span>打开深拆</span>${icon('arrow-right', 15)}</a>
           </aside>`;
       } else if (recommendedResearch) {
@@ -598,9 +597,9 @@
         if (!revealed || !pMeta) {
           return `
             <aside class="parable-teaser-box">
-              <div class="parable-teaser-title">${icon('lock', 15)}<span>先读故事，再拆概念盲盒</span></div>
+              <div class="parable-teaser-title">${icon('lock', 15)}<span>读完故事，再揭晓概念</span></div>
               <p class="parable-teaser-text">
-                首页刻意隐藏了本篇对应的学科与概念名称。花 ${esc(featuredArticle.readMinutes)} 分钟读完故事后，标记「已读」或进入正文末尾即可揭晓概念中英名、核心机制与映射边界。
+                这里暂隐了本篇对应的学科与概念名称。花 ${esc(featuredArticle.readMinutes)} 分钟读完故事，标记「已读」或拉到正文末尾即可揭晓。
               </p>
               ${
                 pMeta
@@ -625,7 +624,6 @@
             <div class="parable-meta-tags">
               ${pMeta.perspective ? `<span class="meta-pill">视角：${esc(pMeta.perspective)}</span>` : ''}
               ${pMeta.worldSetting ? `<span class="meta-pill">世界观：${esc(pMeta.worldSetting)}</span>` : ''}
-              ${pMeta.model ? `<span class="meta-pill">生成：${esc(pMeta.model)}</span>` : ''}
               <span class="meta-pill">双语对照</span>
             </div>
           </aside>`;
@@ -689,14 +687,14 @@
         ? edition.dailyCandidates
         : pickFallbackCandidates(edition.date, '');
     const candidatePoolHtml = `
-      <div class="candidate-pool-band" aria-label="每日寓言概念候选池">
+      <div class="candidate-pool-band" aria-label="概念候选池">
         <div class="candidate-pool-head">
           <div class="candidate-pool-title-wrap">
-            <h2 class="candidate-pool-heading">顺手为后面的寓言埋颗种子 · 每日概念候选池</h2>
-            <span class="candidate-pool-sub">选 0/1/多个均可 · 延迟 7–15 天后随机盲盒出现，绝不次日剧透</span>
+            <h2 class="candidate-pool-heading">概念候选池</h2>
+            <span class="candidate-pool-sub">点选感兴趣的概念，将在后续刊期中随机编排呈现</span>
           </div>
           <div class="candidate-pool-meter">
-            <span id="home-pool-meter">${loggedIn ? `孵化中 ${incubatingCount} · 已成熟 ${readyCount}` : '登录后可入池'}</span>
+            <span id="home-pool-meter">${loggedIn ? `筹备中 ${incubatingCount} · 已就绪 ${readyCount}` : '登录后可预约'}</span>
             <a href="${withBase('/saved/#queues')}" class="inline-ext">查看队列 →</a>
           </div>
         </div>
@@ -712,7 +710,7 @@
                 ${picked ? 'disabled' : ''}>
                 <div class="cand-top">
                   <span class="cand-cn">${esc(c.conceptCn || c.concept)}</span>
-                  <span class="tag-mini">${esc(picked ? '已入孵化池' : (c.domainCn || c.domain || '概念'))}</span>
+                  <span class="tag-mini">${esc(picked ? '已加入' : (c.domainCn || c.domain || '概念'))}</span>
                 </div>
                 <div class="cand-en">${esc(c.concept)}</div>
                 ${c.hook ? `<div class="cand-hook">${esc(c.hook)}</div>` : ''}
@@ -721,9 +719,9 @@
             .join('')}
         </div>
         <form class="cand-manual-form" id="home-cand-manual-form">
-          <input type="text" id="home-cand-input" class="search-input" placeholder="+ 自己补充一个想看的寓言概念（如：Goodhart's law / 古德哈特定律）" />
-          <button type="submit" class="chip-btn cand-submit-btn">加入延迟孵化池</button>
-          <span class="cand-hint" id="home-cand-status">（长文主菜仍由 AI 按品味库挑选）</span>
+          <input type="text" id="home-cand-input" class="search-input" placeholder="+ 补充一个想看的概念（如：Goodhart's law / 古德哈特定律）" />
+          <button type="submit" class="chip-btn cand-submit-btn">加入队列</button>
+          <span class="cand-hint" id="home-cand-status"></span>
         </form>
       </div>`;
 
@@ -860,17 +858,16 @@
           <div class="dive-card-body" id="dive-paper-${esc(primary.slug)}" data-item-card>
             <div class="frontier-meta" style="margin-bottom:8px;">
               <span class="domain-tag">${esc(primary.domain || 'Paper')}</span>
-              <span class="tag-mini">李沐三遍法</span>
               <span class="tag-mini">质量 ${esc(primary.qualityScore || '-')}/10</span>
-              ${primary.queuedFromDate ? `<span class="edition-row-sub">预约自 ${esc(primary.queuedFromDate)}</span>` : ''}
+              ${primary.readMinutes ? `<span class="edition-row-sub">约 ${esc(primary.readMinutes)} 分钟</span>` : ''}
             </div>
             <h3 class="dive-card-title"><a href="${esc(paperHref(primary.slug))}">${esc(primary.title)}</a></h3>
             ${primary.titleEn ? `<p class="dive-card-en">${esc(primary.titleEn)}</p>` : ''}
-            <p class="dive-card-summary">${esc(primary.pass1?.coreMethod || primary.pass1?.researchQuestion || '')}</p>
+            <p class="dive-card-summary">${esc(primary.pass1?.tldr || primary.pass1?.coreMethod || primary.pass1?.researchQuestion || '')}</p>
             ${primary.pass1?.verdict ? `<p class="dive-card-verdict"><strong>判断：</strong>${esc(primary.pass1.verdict)}</p>` : ''}
             <div class="dive-card-actions">
               <a href="${esc(paperHref(primary.slug))}" class="inline-ext">
-                <span>阅读完整三遍精读（约 ${esc(primary.readMinutes || 8)} 分钟）</span>${icon('arrow-right', 13)}
+                <span>阅读全文</span>${icon('arrow-right', 13)}
               </a>
               ${renderActionButtons({
                 itemKey: `paper:${primary.slug}`,
@@ -885,7 +882,7 @@
             ${
               extras.length
                 ? `<div class="dive-extra-list">
-                    <span class="taste-sub-label">今日同批完成（+${extras.length}）</span>
+                    <span class="taste-sub-label">本期另附（+${extras.length}）</span>
                     ${extras
                       .map(
                         (ex) => `
@@ -900,25 +897,25 @@
             }
             ${
               pendingPapers.length
-                ? `<div class="dive-pending-note">另有 ${pendingPapers.length} 篇已入队，每小时轮询生成中。</div>`
+                ? `<div class="dive-pending-note">待读队列中另有 ${pendingPapers.length} 篇筹备中。</div>`
                 : ''
             }
           </div>`;
       } else if (pendingPapers.length > 0) {
         paperHtml = `
           <div class="dive-waiting">
-            <div class="dive-empty-title">已预约 ${pendingPapers.length} 篇 · 等待后台轮询生成</div>
+            <div class="dive-empty-title">${pendingPapers.length} 篇论文整理中</div>
             <ul class="dive-pending-list">
               ${pendingPapers.slice(0, 4).map((r) => `<li>${esc(r.title)}</li>`).join('')}
               ${pendingPapers.length > 4 ? `<li class="edition-row-sub">其余 ${pendingPapers.length - 4} 篇排队中…</li>` : ''}
             </ul>
-            <p class="dive-pending-note">后台每小时自动检查并生成李沐三遍法精读，完成后刷新即可在这里阅读。</p>
+            <p class="dive-pending-note">完成后将直接呈现在这里。</p>
           </div>`;
       } else {
         paperHtml = `
           <div class="dive-empty">
-            <div class="dive-empty-title">今日论文精读留白</div>
-            <p>待精读队列暂时为空，不强推你不感兴趣的论文。在上方「前沿雷达」点下「感兴趣」后，后台每小时轮询检查，约 1–2 小时内会在这里呈现李沐三遍法精读。</p>
+            <div class="dive-empty-title">暂无待读论文简报</div>
+            <p>在上方「前沿雷达」标记感兴趣，稍后可在此查看完整技术简报。</p>
             <a href="${withBase('/paper/')}" class="inline-ext" style="margin-top:8px;">浏览往期精读 →</a>
           </div>`;
       }
@@ -931,16 +928,14 @@
           <div class="dive-card-body" id="dive-oss-${esc(primary.slug)}" data-item-card>
             <div class="frontier-meta" style="margin-bottom:8px;">
               <span class="domain-tag">${esc(primary.lang || 'OSS')}</span>
-              <span class="tag-mini">源码级深拆</span>
               ${primary.stars ? `<span class="tag-mini">★ ${esc(primary.stars)}</span>` : ''}
-              ${primary.queuedFromDate ? `<span class="edition-row-sub">预约自 ${esc(primary.queuedFromDate)}</span>` : ''}
             </div>
             <h3 class="dive-card-title dive-repo-title"><a href="${esc(ossHref(primary.slug))}">${esc(primary.repo)}</a></h3>
             <p class="dive-card-summary">${esc(primary.problemAndFeatures?.oneLiner || '')}</p>
             ${primary.architecture?.overview ? `<p class="dive-card-verdict"><strong>架构：</strong>${esc(String(primary.architecture.overview).slice(0, 110))}${String(primary.architecture.overview).length > 110 ? '…' : ''}</p>` : ''}
             <div class="dive-card-actions">
               <a href="${esc(ossHref(primary.slug))}" class="inline-ext">
-                <span>查看架构与核心源码拆解</span>${icon('arrow-right', 13)}
+                <span>查看架构拆解</span>${icon('arrow-right', 13)}
               </a>
               ${renderActionButtons({
                 itemKey: `oss_dive:${primary.slug}`,
@@ -955,7 +950,7 @@
             ${
               extras.length
                 ? `<div class="dive-extra-list">
-                    <span class="taste-sub-label">今日同批完成（+${extras.length}）</span>
+                    <span class="taste-sub-label">本期另附（+${extras.length}）</span>
                     ${extras
                       .map(
                         (ex) => `
@@ -970,36 +965,36 @@
             }
             ${
               pendingOss.length
-                ? `<div class="dive-pending-note">另有 ${pendingOss.length} 个已入队，每小时轮询生成中。</div>`
+                ? `<div class="dive-pending-note">待读队列中另有 ${pendingOss.length} 个项目筹备中。</div>`
                 : ''
             }
           </div>`;
       } else if (pendingOss.length > 0) {
         ossHtml = `
           <div class="dive-waiting">
-            <div class="dive-empty-title">已预约 ${pendingOss.length} 个 · 等待后台轮询生成</div>
+            <div class="dive-empty-title">${pendingOss.length} 个项目整理中</div>
             <ul class="dive-pending-list">
               ${pendingOss.slice(0, 4).map((r) => `<li class="oss-repo">${esc(r.title)}</li>`).join('')}
               ${pendingOss.length > 4 ? `<li class="edition-row-sub">其余 ${pendingOss.length - 4} 个排队中…</li>` : ''}
             </ul>
-            <p class="dive-pending-note">后台每小时自动拉取 README 与核心源码生成架构深拆，完成后刷新即可在这里阅读。</p>
+            <p class="dive-pending-note">完成后将直接呈现在这里。</p>
           </div>`;
       } else {
         ossHtml = `
           <div class="dive-empty">
-            <div class="dive-empty-title">今日开源深拆留白</div>
-            <p>待深拆队列暂时为空，不硬塞无感项目。在上方「开源雷达」点下「感兴趣」后，后台每小时轮询检查，约 1–2 小时内会拉取 README 与核心源码为你拆解架构。</p>
+            <div class="dive-empty-title">暂无待读开源简报</div>
+            <p>在上方「开源雷达」标记感兴趣，稍后可在此查看架构拆解。</p>
             <a href="${withBase('/oss/')}" class="inline-ext" style="margin-top:8px;">浏览往期深拆 →</a>
           </div>`;
       }
 
       return `
         <div class="dual-dive-col-left">
-          <div class="dive-col-kicker">PAPER DEEP READ · 李沐三遍法</div>
+          <div class="dive-col-kicker">PAPER BRIEF · 论文精读</div>
           ${paperHtml}
         </div>
         <div class="dual-dive-col-right">
-          <div class="dive-col-kicker">OSS DEEP DIVE · GitHub 架构深拆</div>
+          <div class="dive-col-kicker">OSS ARCHITECTURE · 开源深拆</div>
           ${ossHtml}
         </div>`;
     };
@@ -1066,28 +1061,28 @@
                 ${oss.map(renderOssCard).join('')}
               </div>
             </div>
-            <div class="oss-scroll-hint" id="home-oss-scroll-hint">↕ 上下滑动查看更多 · 标「感兴趣」约 1–2 小时内自动生成源码深拆</div>
+            <div class="oss-scroll-hint" id="home-oss-scroll-hint">↕ 向下滑动查看更多项目</div>
           </div>
         </div>
       </section>
 
-      <section class="dual-dive-section" aria-label="今日双深读">
+      <section class="dual-dive-section" aria-label="深度简报">
         <div class="section-bar">
-          <h2 class="section-heading"><span>今日双深读</span><span class="sub">100% 消费自你标记的「感兴趣」队列 · 每小时轮询生成</span></h2>
-          <a href="${withBase('/saved/#queues')}" class="section-more"><span>管理三大队列</span>${icon('arrow-right', 13)}</a>
+          <h2 class="section-heading"><span>深度简报</span><span class="sub">论文精读与开源架构拆解</span></h2>
+          <a href="${withBase('/saved/#queues')}" class="section-more"><span>管理队列</span>${icon('arrow-right', 13)}</a>
         </div>
         <div class="dual-dive-grid" id="home-dual-dive-grid">
           ${renderDualDiveSection()}
         </div>
       </section>
 
-      <section class="feedback-strip" aria-label="今日细粒度反馈">
+      <section class="feedback-strip" aria-label="阅读反馈">
         <div class="feedback-strip-head">
           <div>
-            <span class="feedback-title">今日细粒度反馈</span>
-            <span class="feedback-sub">随手写一句偏好、吐槽或网站流程建议，次日自动凝练进你的个人品味知识库</span>
+            <span class="feedback-title">阅读反馈</span>
+            <span class="feedback-sub">记录内容偏好或阅读体验建议</span>
           </div>
-          <a href="${withBase('/saved/#taste')}" class="inline-ext">查看品味库 →</a>
+          <a href="${withBase('/saved/#taste')}" class="inline-ext">偏好画像 →</a>
         </div>
         <form class="feedback-form" id="home-feedback-form">
           <div class="feedback-cats" id="home-feedback-cats">
@@ -1097,17 +1092,25 @@
             <button type="button" class="chip-btn chip-compact" data-fb-cat="网站流程">网站流程</button>
           </div>
           <input type="text" id="home-feedback-input" class="search-input" placeholder="例如：最近想多看端侧低延迟音频推理 / 寓言别太沉重..." />
-          <button type="submit" class="cta-primary feedback-submit-btn">提交反馈</button>
+          <button type="submit" class="cta-primary feedback-submit-btn">提交</button>
         </form>
         <div class="edition-row-sub" id="home-feedback-status" style="margin-top:6px;"></div>
       </section>`;
 
+    const outerHeightWithMargin = (el) => {
+      if (!el) return 0;
+      const rect = el.getBoundingClientRect();
+      const cs = window.getComputedStyle(el);
+      return rect.height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+    };
+
     const syncRadarHeights = () => {
       const leftCol = root.querySelector('.radar-col-left');
       const rightCol = root.querySelector('.radar-col-right');
+      const frontierList = document.getElementById('home-frontier-list');
       const ossScroll = document.getElementById('home-oss-scroll');
       const hint = document.getElementById('home-oss-scroll-hint');
-      if (!leftCol || !rightCol || !ossScroll || !hint) return;
+      if (!leftCol || !rightCol || !frontierList || !ossScroll || !hint) return;
 
       if (window.innerWidth <= 960) {
         ossScroll.style.maxHeight = 'none';
@@ -1116,25 +1119,25 @@
         return;
       }
 
-      // Measure natural heights without clamping first
+      // Measure natural unstretched heights directly from frontier list content
       ossScroll.style.maxHeight = 'none';
       ossScroll.classList.remove('is-scrollable');
       hint.classList.remove('is-visible');
 
+      const leftBar = leftCol.querySelector('.section-bar');
       const rightBar = rightCol.querySelector('.section-bar');
       const filterBar = document.getElementById('home-oss-filters');
-      const leftH = leftCol.offsetHeight;
-      const rightHeaderH =
-        (rightBar ? rightBar.offsetHeight + 18 : 0) +
-        (filterBar ? filterBar.offsetHeight : 0);
-      const avail = Math.max(360, leftH - rightHeaderH);
+      const leftContentH = outerHeightWithMargin(leftBar) + frontierList.getBoundingClientRect().height;
+      const rightHeaderH = outerHeightWithMargin(rightBar) + outerHeightWithMargin(filterBar);
+      const avail = Math.max(260, Math.floor(leftContentH - rightHeaderH));
       const naturalOssH = ossScroll.scrollHeight;
 
-      if (naturalOssH > avail + 12) {
-        const clamped = Math.max(320, avail - 28);
+      if (naturalOssH > avail + 8) {
+        hint.classList.add('is-visible');
+        const hintH = outerHeightWithMargin(hint) || 30;
+        const clamped = Math.max(240, avail - Math.ceil(hintH));
         ossScroll.style.maxHeight = `${clamped}px`;
         ossScroll.classList.add('is-scrollable');
-        hint.classList.add('is-visible');
       }
     };
 
@@ -1145,14 +1148,17 @@
       requestAnimationFrame(syncRadarHeights);
     };
 
-    // Observe left radar column size changes & window resize
-    const leftRadarEl = root.querySelector('.radar-col-left');
-    if (window.ResizeObserver && leftRadarEl) {
+    // Observe frontier list height changes (never stretched grid wrapper), window resize & webfont load
+    const frontierListEl = document.getElementById('home-frontier-list');
+    if (window.ResizeObserver && frontierListEl) {
       activeRadarResizeObserver = new ResizeObserver(() => requestAnimationFrame(syncRadarHeights));
-      activeRadarResizeObserver.observe(leftRadarEl);
+      activeRadarResizeObserver.observe(frontierListEl);
     }
     activeRadarResizeHandler = () => requestAnimationFrame(syncRadarHeights);
     window.addEventListener('resize', activeRadarResizeHandler);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => requestAnimationFrame(syncRadarHeights));
+    }
     requestAnimationFrame(syncRadarHeights);
 
     // Bind Candidate Pool clicks
@@ -1176,14 +1182,14 @@
           });
           btn.classList.add('is-picked');
           const tag = btn.querySelector('.tag-mini');
-          if (tag) tag.textContent = '已入孵化池';
+          if (tag) tag.textContent = '已加入';
           incubatingCount++;
           const meter = document.getElementById('home-pool-meter');
-          if (meter) meter.textContent = `孵化中 ${incubatingCount} · 已成熟 ${readyCount}`;
-          if (status) status.textContent = '已加入延迟孵化池（7–15 天后随机盲盒出现）。';
+          if (meter) meter.textContent = `筹备中 ${incubatingCount} · 已就绪 ${readyCount}`;
+          if (status) status.textContent = '已加入概念队列。';
         } catch (err) {
           btn.disabled = false;
-          if (status) status.textContent = `入池失败：${err.message}`;
+          if (status) status.textContent = `加入失败：${err.message}`;
         }
       });
     }
@@ -1212,8 +1218,8 @@
           input.value = '';
           incubatingCount++;
           const meter = document.getElementById('home-pool-meter');
-          if (meter) meter.textContent = `孵化中 ${incubatingCount} · 已成熟 ${readyCount}`;
-          if (status) status.textContent = `已将「${raw}」加入延迟孵化池。`;
+          if (meter) meter.textContent = `筹备中 ${incubatingCount} · 已就绪 ${readyCount}`;
+          if (status) status.textContent = `已将「${raw}」加入概念队列。`;
         } catch (err) {
           if (status) status.textContent = `添加失败：${err.message}`;
         }
@@ -1333,7 +1339,7 @@
             date: edition.date,
           });
           input.value = '';
-          status.textContent = `已记录到「${activeFbCat}」反馈日志，将在下次生成前自动凝练至个人品味知识库。`;
+          status.textContent = `已记录到「${activeFbCat}」。`;
         } catch (err) {
           status.textContent = `提交失败：${err.message}`;
         }
@@ -2050,20 +2056,127 @@
       if (status) status.textContent = '记录中...';
       try {
         await window.FolioSync.submitDailyFeedback({ category: '深读', text, targetRef: ref });
-        if (status) status.textContent = '已记入反馈，将凝练进品味库。';
+        if (status) status.textContent = '已记录反馈。';
       } catch (err) {
         if (status) status.textContent = `提交失败：${err.message}`;
       }
     });
   }
 
-  /* ── Page 7: Paper Deep Read Archive & Li-Mu 3-Pass Reader ── */
+  function renderKpiStrip(stats) {
+    if (!Array.isArray(stats) || !stats.length) return '';
+    return `
+      <div class="dive-kpi-strip">
+        ${stats
+          .slice(0, 4)
+          .map(
+            (s) => `
+          <div class="dive-kpi-card">
+            <div class="dive-kpi-val">${esc(s.value || '')}</div>
+            <div class="dive-kpi-lbl">${esc(s.label || '')}</div>
+            ${s.note ? `<div class="dive-kpi-note">${esc(s.note)}</div>` : ''}
+          </div>`
+          )
+          .join('')}
+      </div>`;
+  }
+
+  function renderMetricCell(val) {
+    const str = String(val || '');
+    const m = str.match(/(\d+(?:\.\d+)?)\s*%/);
+    if (!m) return `<span class="metric-val-text" style="margin-bottom:0;">${esc(str)}</span>`;
+    const pct = Math.max(0, Math.min(100, parseFloat(m[1])));
+    return `
+      <div class="metric-cell">
+        <span class="metric-val-text">${esc(str)}</span>
+        <div class="metric-bar-track"><span class="metric-bar-fill" style="width:${pct}%"></span></div>
+      </div>`;
+  }
+
+  function renderEditorialDiagram(diagram, fallbackTitle, fallbackNodes) {
+    let data = diagram && Array.isArray(diagram.lanes) && diagram.lanes.length ? diagram : null;
+    if (!data && Array.isArray(fallbackNodes) && fallbackNodes.length) {
+      data = {
+        title: fallbackTitle || '流程与结构框图',
+        caption: '',
+        lanes: [
+          {
+            label: '核心链路',
+            accent: 'tech',
+            nodes: fallbackNodes.slice(0, 6).map((item, i) =>
+              typeof item === 'string'
+                ? { title: `步骤 0${i + 1}`, sub: item.slice(0, 42), metric: '' }
+                : { title: item.name || item.title || '', sub: item.path || item.sub || '', metric: '' }
+            ),
+          },
+        ],
+      };
+    }
+    if (!data) return '';
+
+    const arrowRightSvg = `<svg class="dive-arrow-h" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9.5 4.5 13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const arrowDownSvg = `<svg class="dive-arrow-v" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v11M4.5 9.5 8 13l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+    return `
+      <div class="dive-diagram-card">
+        <div class="dive-diagram-head">
+          <span class="dive-diagram-title">${esc(data.title || fallbackTitle || '系统框图')}</span>
+          ${data.caption ? `<span class="dive-diagram-cap">${esc(data.caption)}</span>` : ''}
+        </div>
+        <div class="dive-diagram-scroll">
+          <div class="dive-diagram-lanes">
+            ${data.lanes
+              .map((lane) => {
+                const accent = ['primary', 'tech', 'accent', 'ok'].includes(lane.accent) ? lane.accent : 'primary';
+                const nodes = Array.isArray(lane.nodes) ? lane.nodes : [];
+                return `
+                  <div class="dive-lane">
+                    <div class="dive-lane-badge accent-${accent}">${esc(lane.label || '')}</div>
+                    <div class="dive-lane-flow">
+                      ${nodes
+                        .map(
+                          (n, idx) => `
+                        ${idx > 0 ? `<div class="dive-arrow">${arrowRightSvg}${arrowDownSvg}</div>` : ''}
+                        <div class="dive-node accent-${accent}">
+                          <div>
+                            <div class="dive-node-title">${esc(n.title || '')}</div>
+                            ${n.sub ? `<div class="dive-node-sub">${esc(n.sub)}</div>` : ''}
+                          </div>
+                          ${n.metric ? `<span class="dive-node-metric">${esc(n.metric)}</span>` : ''}
+                        </div>`
+                        )
+                        .join('')}
+                    </div>
+                  </div>`;
+              })
+              .join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderDiveToc(sections) {
+    return `
+      <nav class="dive-toc" aria-label="本页目录">
+        <div class="dive-toc-title">目录</div>
+        <ul>${sections.map((s) => `<li><a href="#${esc(s.id)}">${esc(s.label)}</a></li>`).join('')}</ul>
+      </nav>`;
+  }
+
+  function renderDiveTocInline(sections) {
+    return `
+      <nav class="dive-toc-inline" aria-label="快捷跳转">
+        ${sections.map((s) => `<a href="#${esc(s.id)}">${esc(s.label)}</a>`).join('')}
+      </nav>`;
+  }
+
+  /* ── Page 7: Paper Technical Brief Archive & Reader ── */
   async function renderPaperPage(root) {
     const params = new URLSearchParams(location.search);
     const slug = params.get('slug') || '';
 
     if (!slug) {
-      showLoading(root, '正在加载论文精读归档...');
+      showLoading(root, '正在加载论文精读...');
       let items = [];
       try {
         const res = await window.FolioSync.pbFetch('/api/collections/paper_deep_reads/records?sort=-date&perPage=100', { auth: false });
@@ -2076,13 +2189,13 @@
       const domains = ['全部', ...new Set(items.map((it) => it.domain).filter(Boolean))];
       root.innerHTML = `
         <div class="page-hero">
-          <div class="kicker tech">PAPER DEEP READ · 李沐三遍法</div>
+          <div class="kicker tech">PAPER BRIEFS</div>
           <h1 class="page-title">论文精读</h1>
-          <p class="page-lead">100% 由你在「前沿雷达」点下的「感兴趣」驱动，每日最多消费 1 篇，按李沐三遍阅读法结构化拆解（共 ${items.length} 篇）。</p>
+          <p class="page-lead">精选论文的结构化技术简报与图表解读（共 ${items.length} 篇）。</p>
         </div>
         ${
           !items.length
-            ? `<div class="dive-empty" style="margin:24px 0;"><div class="dive-empty-title">暂无已完成精读的论文</div><p>在「今日刊」前沿雷达标记感兴趣的论文后，后台每小时轮询检查，约 1–2 小时内会自动拉取全文生成三遍精读并归档于此。</p><a href="${withBase('/')}" class="inline-ext" style="margin-top:10px;">返回今日刊挑选论文 →</a></div>`
+            ? `<div class="dive-empty" style="margin:24px 0;"><div class="dive-empty-title">暂无归档简报</div><p>在「今日刊」前沿雷达标记感兴趣的论文，完成后将在此归档。</p><a href="${withBase('/')}" class="inline-ext" style="margin-top:10px;">返回今日刊 →</a></div>`
             : `
               <div class="filter-pills" id="paper-domain-filters" style="margin-bottom:22px;">
                 ${domains.map((d, i) => `<button type="button" class="filter-pill${i === 0 ? ' active' : ''}" data-domain="${esc(d)}">${esc(d)}</button>`).join('')}
@@ -2099,10 +2212,10 @@
                     </div>
                     <h2 class="dive-card-title"><a href="${esc(paperHref(p.slug))}">${esc(p.title)}</a></h2>
                     ${p.titleEn ? `<p class="dive-card-en">${esc(p.titleEn)}</p>` : ''}
-                    <p class="dive-card-summary">${esc(p.pass1?.coreMethod || p.pass1?.researchQuestion || '')}</p>
+                    <p class="dive-card-summary">${esc(p.pass1?.tldr || p.pass1?.coreMethod || p.pass1?.researchQuestion || '')}</p>
                     <div class="dive-index-foot">
-                      <span class="edition-row-sub">约 ${esc(p.readMinutes || 8)} 分钟 · ${p.sourceMode === 'html' ? '全文 HTML' : p.sourceMode === 'ar5iv' ? 'ar5iv 全文' : '摘要推断'}</span>
-                      <a href="${esc(paperHref(p.slug))}" class="inline-ext">打开三遍精读 →</a>
+                      <span class="edition-row-sub">约 ${esc(p.readMinutes || 8)} 分钟</span>
+                      <a href="${esc(paperHref(p.slug))}" class="inline-ext">阅读简报 →</a>
                     </div>
                   </article>`
                   )
@@ -2125,7 +2238,7 @@
       return;
     }
 
-    showLoading(root, '正在加载李沐三遍精读...');
+    showLoading(root, '正在加载论文简报...');
     const safeFilter = encodeURIComponent(`slug="${slug.replace(/"/g, '\\"')}"`);
     const res = await window.FolioSync.pbFetch(`/api/collections/paper_deep_reads/records?filter=${safeFilter}&perPage=1`, { auth: false });
     const p = res.items && res.items[0];
@@ -2138,11 +2251,17 @@
     const p1 = p.pass1 || {};
     const p2 = p.pass2 || {};
     const p3 = p.pass3 || {};
-    const modeLabel = p.sourceMode === 'html' ? 'arXiv 全文 HTML' : p.sourceMode === 'ar5iv' ? 'ar5iv 全文' : '仅基于摘要与元数据推断';
+    const tocSections = [
+      { id: 'sec-summary', label: '01 核心结论与谱系' },
+      { id: 'sec-arch', label: '02 系统架构框图' },
+      ...(Array.isArray(p2.innovations) && p2.innovations.length ? [{ id: 'sec-innov', label: '03 创新点与批判' }] : []),
+      { id: 'sec-exp', label: '04 关键实验对比' },
+      { id: 'sec-limits', label: '05 局限与落地' },
+    ];
 
     root.innerHTML = `
-      <div class="reader-shell">
-        <div class="reader-toolbar">
+      <div class="dive-shell">
+        <div class="dive-toolbar">
           <a href="${withBase('/paper/')}" class="pager-link">${icon('arrow-left', 13)}<span>全部论文精读</span></a>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             ${p.paperUrl ? `<a href="${esc(sanitizeUrl(p.paperUrl))}" target="_blank" rel="noopener noreferrer" class="pager-link"><span>查看原文</span>${icon('external', 12)}</a>` : ''}
@@ -2156,128 +2275,162 @@
             })}
           </div>
         </div>
-        <article class="reader-container dive-reader">
-          <header class="dive-header">
-            <div class="frontier-meta" style="margin-bottom:10px;">
-              <span class="domain-tag">${esc(p.domain || 'Paper')}</span>
-              <span class="tag-mini">李沐三遍法</span>
-              <span class="tag-mini">质量 ${esc(p.qualityScore || '-')}/10</span>
-              <span class="tag-mini">${esc(modeLabel)}</span>
-            </div>
-            <h1 class="article-title">${esc(p.title)}</h1>
-            ${p.titleEn ? `<p class="article-title-en">${esc(p.titleEn)}</p>` : ''}
-            <div class="article-byline">
-              <span>精读日期：${formatDateCN(p.date)}</span>
-              ${p.queuedFromDate ? `<span>·</span><span>预约自：${esc(p.queuedFromDate)}</span>` : ''}
-              ${p.arxivId ? `<span>·</span><span>arXiv:${esc(p.arxivId)}</span>` : ''}
-              <span>·</span><span>约 ${esc(p.readMinutes || 8)} 分钟</span>
-            </div>
-          </header>
+        <div class="dive-layout">
+          ${renderDiveToc(tocSections)}
+          <article class="dive-main">
+            <header class="dive-header">
+              <div class="frontier-meta" style="margin-bottom:8px;">
+                <span class="domain-tag">${esc(p.domain || 'Paper')}</span>
+                <span class="tag-mini">质量 ${esc(p.qualityScore || '-')}/10</span>
+                ${p.arxivId ? `<span class="tag-mini">arXiv:${esc(p.arxivId)}</span>` : ''}
+                <span class="edition-row-sub">${formatDateCN(p.date)} · 约 ${esc(p.readMinutes || 8)} 分钟</span>
+              </div>
+              <h1 class="article-title">${esc(p.title)}</h1>
+              ${p.titleEn ? `<p class="article-title-en">${esc(p.titleEn)}</p>` : ''}
+            </header>
 
-          ${
-            p.sourceMode === 'abstract'
-              ? '<div class="legacy-notice">提示：未获取到该论文的 HTML 全文，本篇精读仅基于摘要与元数据推断，未包含未经验证的实验数值。</div>'
-              : ''
-          }
+            ${renderDiveTocInline(tocSections)}
+            ${p.sourceMode === 'abstract' ? '<div class="legacy-notice">提示：本篇基于公开摘要与元数据整理，未包含未经核验的实验表格。</div>' : ''}
+            ${renderKpiStrip(p1.keyStats)}
+            ${p1.tldr || p1.verdict ? `<div class="dive-verdict-banner"><span class="dive-verdict-lbl">核心判断</span>${esc(p1.tldr || p1.verdict)}</div>` : ''}
 
-          <section class="dive-pass">
-            <div class="dive-pass-head">
-              <span class="frontier-num">PASS 01</span>
-              <h2>第一遍：鸟瞰全局（5 分钟判断值不值得深读）</h2>
-            </div>
-            <div class="dive-kv-grid">
-              <div class="dive-kv"><span class="dive-kv-lbl">解决的问题</span><p>${esc(p1.researchQuestion || '')}</p></div>
-              <div class="dive-kv"><span class="dive-kv-lbl">核心方法</span><p>${esc(p1.coreMethod || '')}</p></div>
-              <div class="dive-kv"><span class="dive-kv-lbl">主要宣称</span><p>${esc(p1.mainClaim || '')}</p></div>
-              <div class="dive-kv dive-kv-accent"><span class="dive-kv-lbl">一句判断</span><p>${esc(p1.verdict || '')}</p></div>
-            </div>
-            ${
-              Array.isArray(p1.conclusions) && p1.conclusions.length
-                ? `<div class="dive-subblock"><h3>核心结论</h3><ul>${p1.conclusions.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`
-                : ''
-            }
-          </section>
+            <section id="sec-summary" class="dive-section">
+              <div class="dive-pass-head">
+                <span class="frontier-num">01</span>
+                <h2>核心结论与领域谱系</h2>
+              </div>
+              <div class="dive-grid-2">
+                <div class="dive-kv"><span class="dive-kv-lbl">解决什么问题</span><p>${esc(p1.researchQuestion || '')}</p></div>
+                <div class="dive-kv"><span class="dive-kv-lbl">核心思路</span><p>${esc(p1.coreMethod || '')}</p></div>
+              </div>
+              ${
+                Array.isArray(p1.conclusions) && p1.conclusions.length
+                  ? `<div class="dive-subblock"><h3>要点速览</h3><ul>${p1.conclusions.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`
+                  : ''
+              }
+              ${
+                Array.isArray(p1.lineageTable) && p1.lineageTable.length
+                  ? `<div class="dive-subblock">
+                      <h3>前置工作与位置对比</h3>
+                      <div class="dive-table-wrap">
+                        <table class="dive-table">
+                          <thead><tr><th>代表工作</th><th>技术路线 / 设定</th><th>与本文关系</th></tr></thead>
+                          <tbody>
+                            ${p1.lineageTable.map((row) => `<tr><td><strong>${esc(row.work)}</strong></td><td>${esc(row.approach)}</td><td>${esc(row.relation)}</td></tr>`).join('')}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>`
+                  : ''
+              }
+            </section>
 
-          <section class="dive-pass">
-            <div class="dive-pass-head">
-              <span class="frontier-num">PASS 02</span>
-              <h2>第二遍：结构、机制与消融证据</h2>
-            </div>
+            <section id="sec-arch" class="dive-section">
+              <div class="dive-pass-head">
+                <span class="frontier-num">02</span>
+                <h2>系统架构与关键流程</h2>
+              </div>
+              ${renderEditorialDiagram(p2.diagram, '系统流程框图', p2.pipelineSteps)}
+              <div class="dive-grid-2">
+                ${
+                  Array.isArray(p2.archNotes) && p2.archNotes.length
+                    ? `<div class="dive-kv"><span class="dive-kv-lbl">架构要点</span><ul style="padding-left:1.2em;font-size:13.5px;line-height:1.62;color:var(--ink-secondary);display:flex;flex-direction:column;gap:5px;">${p2.archNotes.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                    : ''
+                }
+                ${
+                  Array.isArray(p2.keyMechanisms) && p2.keyMechanisms.length
+                    ? `<div class="dive-kv"><span class="dive-kv-lbl">关键机制</span><ul style="padding-left:1.2em;font-size:13.5px;line-height:1.62;color:var(--ink-secondary);display:flex;flex-direction:column;gap:5px;">${p2.keyMechanisms.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                    : ''
+                }
+              </div>
+            </section>
+
             ${
-              Array.isArray(p2.pipelineSteps) && p2.pipelineSteps.length
-                ? `<div class="dive-subblock"><h3>流程拆解</h3><ol>${p2.pipelineSteps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>`
+              Array.isArray(p2.innovations) && p2.innovations.length
+                ? `<section id="sec-innov" class="dive-section">
+                    <div class="dive-pass-head">
+                      <span class="frontier-num">03</span>
+                      <h2>核心创新与批判解读</h2>
+                    </div>
+                    <div class="dive-grid-2">
+                      ${p2.innovations
+                        .map(
+                          (inn) => `
+                        <div class="dive-innov-card">
+                          <div class="dive-innov-title">${esc(inn.name || '')}</div>
+                          <div class="dive-innov-row"><span class="lbl-tag">手法</span>${esc(inn.mechanism || '')}</div>
+                          <div class="dive-innov-row critique"><span class="lbl-tag">批判</span>${esc(inn.critique || '')}</div>
+                        </div>`
+                        )
+                        .join('')}
+                    </div>
+                  </section>`
                 : ''
             }
-            ${
-              Array.isArray(p2.archNotes) && p2.archNotes.length
-                ? `<div class="dive-subblock"><h3>架构要点</h3><ul>${p2.archNotes.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
-                : ''
-            }
-            ${
-              Array.isArray(p2.keyMechanisms) && p2.keyMechanisms.length
-                ? `<div class="dive-subblock"><h3>关键机制</h3><ul>${p2.keyMechanisms.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
-                : ''
-            }
-            ${
-              Array.isArray(p2.ablations) && p2.ablations.length
-                ? `<div class="dive-subblock">
-                    <h3>消融与关键实验</h3>
-                    <div class="dive-table-wrap">
+
+            <section id="sec-exp" class="dive-section">
+              <div class="dive-pass-head">
+                <span class="frontier-num">04</span>
+                <h2>关键实验与基准对比</h2>
+              </div>
+              ${
+                Array.isArray(p2.ablations) && p2.ablations.length
+                  ? `<div class="dive-table-wrap">
                       <table class="dive-table">
-                        <thead><tr><th>实验设定</th><th>指标</th><th>结果</th><th>启示</th></tr></thead>
+                        <thead><tr><th>实验设定</th><th>指标</th><th>实测结果</th><th>结论</th></tr></thead>
                         <tbody>
                           ${p2.ablations
-                            .map((ab) => `<tr><td>${esc(ab.setting)}</td><td>${esc(ab.metric)}</td><td>${esc(ab.result)}</td><td>${esc(ab.takeaway)}</td></tr>`)
+                            .map((ab) => `<tr><td><strong>${esc(ab.setting)}</strong></td><td><code>${esc(ab.metric)}</code></td><td>${renderMetricCell(ab.result)}</td><td>${esc(ab.takeaway)}</td></tr>`)
                             .join('')}
                         </tbody>
                       </table>
-                    </div>
-                  </div>`
-                : ''
-            }
-          </section>
+                    </div>`
+                  : '<div class="edition-row-sub">原文未提供可直接对比的量化消融数据。</div>'
+              }
+            </section>
 
-          <section class="dive-pass">
-            <div class="dive-pass-head">
-              <span class="frontier-num">PASS 03</span>
-              <h2>第三遍：批判性边界与个人工程关联</h2>
-            </div>
-            ${
-              Array.isArray(p3.limitations) && p3.limitations.length
-                ? `<div class="dive-subblock"><h3>局限性</h3><ul>${p3.limitations.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
-                : ''
-            }
-            ${
-              Array.isArray(p3.failureModes) && p3.failureModes.length
-                ? `<div class="dive-subblock"><h3>潜在失效模式</h3><ul>${p3.failureModes.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
-                : ''
-            }
-            <div class="dive-kv-grid" style="margin-top:14px;">
-              <div class="dive-kv"><span class="dive-kv-lbl">复现与工程成本</span><p>${esc(p3.reproCost || '')}</p></div>
-              <div class="dive-kv dive-kv-accent"><span class="dive-kv-lbl">与我的品味/工作关联</span><p>${esc(p3.personalConnection || '')}</p></div>
-            </div>
-            ${
-              Array.isArray(p3.followUpQuestions) && p3.followUpQuestions.length
-                ? `<div class="dive-subblock" style="margin-top:14px;"><h3>值得追问的问题</h3><ul>${p3.followUpQuestions.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
-                : ''
-            }
-          </section>
+            <section id="sec-limits" class="dive-section">
+              <div class="dive-pass-head">
+                <span class="frontier-num">05</span>
+                <h2>边界局限与工程启发</h2>
+              </div>
+              <div class="dive-grid-2">
+                ${
+                  Array.isArray(p3.limitations) && p3.limitations.length
+                    ? `<div class="dive-kv"><span class="dive-kv-lbl">当前局限</span><ul style="padding-left:1.2em;font-size:13.5px;line-height:1.62;color:var(--ink-secondary);display:flex;flex-direction:column;gap:5px;">${p3.limitations.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                    : ''
+                }
+                ${
+                  Array.isArray(p3.failureModes) && p3.failureModes.length
+                    ? `<div class="dive-kv"><span class="dive-kv-lbl">易失效场景</span><ul style="padding-left:1.2em;font-size:13.5px;line-height:1.62;color:var(--ink-secondary);display:flex;flex-direction:column;gap:5px;">${p3.failureModes.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                    : ''
+                }
+                <div class="dive-kv"><span class="dive-kv-lbl">复现成本</span><p>${esc(p3.reproCost || '')}</p></div>
+                <div class="dive-kv dive-kv-accent"><span class="dive-kv-lbl">工程启发</span><p>${esc(p3.personalConnection || '')}</p></div>
+              </div>
+              ${
+                Array.isArray(p3.followUpQuestions) && p3.followUpQuestions.length
+                  ? `<div class="dive-subblock"><h3>待追问问题</h3><ul>${p3.followUpQuestions.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+                  : ''
+              }
+            </section>
 
-          ${renderQuickFeedbackRow(`paper:${p.slug}`, '这篇论文精读怎么样')}
-        </article>
+            ${renderQuickFeedbackRow(`paper:${p.slug}`, '这篇简报怎么样')}
+          </article>
+        </div>
       </div>`;
 
     bindQuickFeedback(root);
     if (window.FolioState) window.FolioState.sync();
   }
 
-  /* ── Page 8: OSS Architecture Deep Dive Archive & Reader ── */
+  /* ── Page 8: OSS Architecture Brief Archive & Reader ── */
   async function renderOssPage(root) {
     const params = new URLSearchParams(location.search);
     const slug = params.get('slug') || '';
 
     if (!slug) {
-      showLoading(root, '正在加载开源深拆归档...');
+      showLoading(root, '正在加载开源深拆...');
       let items = [];
       try {
         const res = await window.FolioSync.pbFetch('/api/collections/oss_deep_dives/records?sort=-date&perPage=100', { auth: false });
@@ -2290,13 +2443,13 @@
       const langs = ['全部', ...new Set(items.map((it) => it.lang).filter(Boolean))];
       root.innerHTML = `
         <div class="page-hero">
-          <div class="kicker tech">OSS DEEP DIVE · GitHub 源码架构深拆</div>
+          <div class="kicker tech">OSS ARCHITECTURE BRIEFS</div>
           <h1 class="page-title">开源深拆</h1>
-          <p class="page-lead">取代泛泛的 Trending 风向标，100% 由你在「开源雷达」标下「感兴趣」的项目驱动，拉取 README、目录树与核心源码文件拆解设计（共 ${items.length} 个）。</p>
+          <p class="page-lead">开源项目的架构框图、关键实现与选型对比（共 ${items.length} 个）。</p>
         </div>
         ${
           !items.length
-            ? `<div class="dive-empty" style="margin:24px 0;"><div class="dive-empty-title">暂无已完成深拆的开源项目</div><p>在「今日刊」开源雷达标记感兴趣的项目后，后台每小时轮询检查，约 1–2 小时内会拉取真实源码与目录结构生成架构拆解。</p><a href="${withBase('/')}" class="inline-ext" style="margin-top:10px;">返回今日刊挑选项目 →</a></div>`
+            ? `<div class="dive-empty" style="margin:24px 0;"><div class="dive-empty-title">暂无归档简报</div><p>在「今日刊」开源雷达标记感兴趣的项目，完成后将在此归档。</p><a href="${withBase('/')}" class="inline-ext" style="margin-top:10px;">返回今日刊 →</a></div>`
             : `
               <div class="filter-pills" id="oss-lang-filters" style="margin-bottom:22px;">
                 ${langs.map((l, i) => `<button type="button" class="filter-pill${i === 0 ? ' active' : ''}" data-lang="${esc(l)}">${esc(l)}</button>`).join('')}
@@ -2314,8 +2467,8 @@
                     <h2 class="dive-card-title dive-repo-title"><a href="${esc(ossHref(o.slug))}">${esc(o.repo)}</a></h2>
                     <p class="dive-card-summary">${esc(o.problemAndFeatures?.oneLiner || '')}</p>
                     <div class="dive-index-foot">
-                      <span class="edition-row-sub">已分析 ${(o.analyzedFiles || []).length} 个核心文件</span>
-                      <a href="${esc(ossHref(o.slug))}" class="inline-ext">查看源码拆解 →</a>
+                      <span class="edition-row-sub">${esc(o.date)}</span>
+                      <a href="${esc(ossHref(o.slug))}" class="inline-ext">查看拆解 →</a>
                     </div>
                   </article>`
                   )
@@ -2338,7 +2491,7 @@
       return;
     }
 
-    showLoading(root, '正在加载开源架构深拆...');
+    showLoading(root, '正在加载架构简报...');
     const safeFilter = encodeURIComponent(`slug="${slug.replace(/"/g, '\\"')}"`);
     const res = await window.FolioSync.pbFetch(`/api/collections/oss_deep_dives/records?filter=${safeFilter}&perPage=1`, { auth: false });
     const o = res.items && res.items[0];
@@ -2353,10 +2506,16 @@
     const highlights = Array.isArray(o.codeHighlights) ? o.codeHighlights : [];
     const tr = o.tradeoffs || {};
     const analyzed = Array.isArray(o.analyzedFiles) ? o.analyzedFiles : [];
+    const tocSections = [
+      { id: 'sec-overview', label: '01 定位与能力' },
+      { id: 'sec-arch', label: '02 架构框图与模块' },
+      { id: 'sec-code', label: '03 关键实现' },
+      { id: 'sec-tradeoffs', label: '04 对比与权衡' },
+    ];
 
     root.innerHTML = `
-      <div class="reader-shell">
-        <div class="reader-toolbar">
+      <div class="dive-shell">
+        <div class="dive-toolbar">
           <a href="${withBase('/oss/')}" class="pager-link">${icon('arrow-left', 13)}<span>全部开源深拆</span></a>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             ${o.url ? `<a href="${esc(sanitizeUrl(o.url))}" target="_blank" rel="noopener noreferrer" class="pager-link"><span>打开 GitHub</span>${icon('external', 12)}</a>` : ''}
@@ -2370,108 +2529,121 @@
             })}
           </div>
         </div>
-        <article class="reader-container dive-reader">
-          <header class="dive-header">
-            <div class="frontier-meta" style="margin-bottom:10px;">
-              <span class="domain-tag">${esc(o.lang || 'OSS')}</span>
-              ${o.stars ? `<span class="tag-mini">★ ${esc(o.stars)}</span>` : ''}
-              <span class="tag-mini">源码级架构拆解</span>
-            </div>
-            <h1 class="article-title dive-repo-title">${esc(o.repo)}</h1>
-            ${pf.oneLiner ? `<p class="article-subtitle">${esc(pf.oneLiner)}</p>` : ''}
-            <div class="article-byline">
-              <span>拆解日期：${formatDateCN(o.date)}</span>
-              ${o.queuedFromDate ? `<span>·</span><span>预约自：${esc(o.queuedFromDate)}</span>` : ''}
-              <span>·</span><span>已分析 ${analyzed.length} 个核心文件</span>
-            </div>
-            ${analyzed.length ? `<div class="analyzed-files-row">${analyzed.map((f) => `<code>${esc(f)}</code>`).join('')}</div>` : ''}
-          </header>
+        <div class="dive-layout">
+          ${renderDiveToc(tocSections)}
+          <article class="dive-main">
+            <header class="dive-header">
+              <div class="frontier-meta" style="margin-bottom:8px;">
+                <span class="domain-tag">${esc(o.lang || 'OSS')}</span>
+                ${o.stars ? `<span class="tag-mini">★ ${esc(o.stars)}</span>` : ''}
+                <span class="edition-row-sub">${formatDateCN(o.date)}</span>
+              </div>
+              <h1 class="article-title dive-repo-title">${esc(o.repo)}</h1>
+            </header>
 
-          <section class="dive-pass">
-            <div class="dive-pass-head">
-              <span class="frontier-num">01</span>
-              <h2>问题背景与核心功能</h2>
-            </div>
-            <div class="dive-kv-grid">
-              <div class="dive-kv"><span class="dive-kv-lbl">解决的痛点</span><p>${esc(pf.painPoint || '')}</p></div>
-              <div class="dive-kv"><span class="dive-kv-lbl">适用人群</span><p>${esc(pf.targetUsers || '')}</p></div>
-            </div>
-            ${
-              Array.isArray(pf.coreFeatures) && pf.coreFeatures.length
-                ? `<div class="dive-subblock" style="margin-top:14px;"><h3>核心能力</h3><ul>${pf.coreFeatures.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>`
-                : ''
-            }
-          </section>
+            ${renderDiveTocInline(tocSections)}
+            ${renderKpiStrip(pf.keyStats)}
+            ${pf.oneLiner ? `<div class="dive-verdict-banner"><span class="dive-verdict-lbl">一句话定位</span>${esc(pf.oneLiner)}</div>` : ''}
 
-          <section class="dive-pass">
-            <div class="dive-pass-head">
-              <span class="frontier-num">02</span>
-              <h2>模块架构与数据流</h2>
-            </div>
-            ${arch.overview ? `<p class="dive-prose">${esc(arch.overview)}</p>` : ''}
-            ${
-              Array.isArray(arch.modules) && arch.modules.length
-                ? `<div class="dive-subblock">
-                    <h3>核心模块职责</h3>
-                    <div class="dive-table-wrap">
+            <section id="sec-overview" class="dive-section">
+              <div class="dive-pass-head">
+                <span class="frontier-num">01</span>
+                <h2>核心定位与能力</h2>
+              </div>
+              <div class="dive-grid-2" style="margin-bottom:14px;">
+                <div class="dive-kv"><span class="dive-kv-lbl">解决的痛点</span><p>${esc(pf.painPoint || '')}</p></div>
+                <div class="dive-kv"><span class="dive-kv-lbl">适用场景</span><p>${esc(pf.targetUsers || '')}</p></div>
+              </div>
+              ${
+                Array.isArray(pf.coreFeatures) && pf.coreFeatures.length
+                  ? `<div class="dive-feature-grid">${pf.coreFeatures.map((f) => `<div class="dive-feature-pill">${esc(f)}</div>`).join('')}</div>`
+                  : ''
+              }
+            </section>
+
+            <section id="sec-arch" class="dive-section">
+              <div class="dive-pass-head">
+                <span class="frontier-num">02</span>
+                <h2>架构框图与模块职责</h2>
+              </div>
+              ${renderEditorialDiagram(arch.diagram, '分层架构框图', arch.modules)}
+              <div class="dive-grid-2" style="margin-bottom:16px;">
+                ${arch.overview ? `<div class="dive-kv"><span class="dive-kv-lbl">架构总览</span><p>${esc(arch.overview)}</p></div>` : ''}
+                ${arch.dataFlow ? `<div class="dive-kv"><span class="dive-kv-lbl">数据与控制流</span><p>${esc(arch.dataFlow)}</p></div>` : ''}
+              </div>
+              ${
+                Array.isArray(arch.modules) && arch.modules.length
+                  ? `<div class="dive-table-wrap">
                       <table class="dive-table">
                         <thead><tr><th>模块</th><th>路径</th><th>职责</th></tr></thead>
                         <tbody>
                           ${arch.modules.map((m) => `<tr><td><strong>${esc(m.name)}</strong></td><td><code>${esc(m.path)}</code></td><td>${esc(m.responsibility)}</td></tr>`).join('')}
                         </tbody>
                       </table>
+                    </div>`
+                  : ''
+              }
+              ${
+                Array.isArray(arch.designDecisions) && arch.designDecisions.length
+                  ? `<div class="dive-subblock"><h3>关键设计权衡</h3><ul>${arch.designDecisions.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`
+                  : ''
+              }
+            </section>
+
+            <section id="sec-code" class="dive-section">
+              <div class="dive-pass-head">
+                <span class="frontier-num">03</span>
+                <h2>关键实现剖析</h2>
+              </div>
+              <div class="code-highlight-list">
+                ${highlights
+                  .map(
+                    (h) => `
+                  <div class="code-highlight-item">
+                    <div class="code-highlight-head">
+                      <code>${esc(h.file)}</code>
+                      <span class="code-symbol">${esc(h.symbol)}</span>
                     </div>
+                    <p>${esc(h.insight)}</p>
                   </div>`
-                : ''
-            }
-            ${arch.dataFlow ? `<div class="dive-subblock"><h3>关键数据流</h3><p class="dive-prose">${esc(arch.dataFlow)}</p></div>` : ''}
-            ${
-              Array.isArray(arch.designDecisions) && arch.designDecisions.length
-                ? `<div class="dive-subblock"><h3>值得借鉴的设计权衡</h3><ul>${arch.designDecisions.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`
-                : ''
-            }
-          </section>
+                  )
+                  .join('')}
+              </div>
+              ${analyzed.length ? `<div class="dive-files-compact"><span>参考文件：</span>${analyzed.map((f) => `<code>${esc(f)}</code>`).join('')}</div>` : ''}
+            </section>
 
-          <section class="dive-pass">
-            <div class="dive-pass-head">
-              <span class="frontier-num">03</span>
-              <h2>核心源码实现细节</h2>
-            </div>
-            <div class="code-highlight-list">
-              ${highlights
-                .map(
-                  (h) => `
-                <div class="code-highlight-item">
-                  <div class="code-highlight-head">
-                    <code>${esc(h.file)}</code>
-                    <span class="code-symbol">${esc(h.symbol)}</span>
-                  </div>
-                  <p>${esc(h.insight)}</p>
-                </div>`
-                )
-                .join('')}
-            </div>
-          </section>
+            <section id="sec-tradeoffs" class="dive-section">
+              <div class="dive-pass-head">
+                <span class="frontier-num">04</span>
+                <h2>方案对比与权衡</h2>
+              </div>
+              ${
+                Array.isArray(tr.comparisonTable) && tr.comparisonTable.length
+                  ? `<div class="dive-table-wrap" style="margin-bottom:14px;">
+                      <table class="dive-table">
+                        <thead><tr><th>对比方案</th><th>范式 / 定位</th><th>优势</th><th>局限</th></tr></thead>
+                        <tbody>
+                          ${tr.comparisonTable.map((row) => `<tr><td><strong>${esc(row.alternative)}</strong></td><td>${esc(row.paradigm)}</td><td>${esc(row.pros)}</td><td>${esc(row.cons)}</td></tr>`).join('')}
+                        </tbody>
+                      </table>
+                    </div>`
+                  : ''
+              }
+              <div class="dive-grid-2">
+                ${
+                  Array.isArray(tr.limitations) && tr.limitations.length
+                    ? `<div class="dive-kv"><span class="dive-kv-lbl">当前局限</span><ul style="padding-left:1.2em;font-size:13.5px;line-height:1.62;color:var(--ink-secondary);display:flex;flex-direction:column;gap:5px;">${tr.limitations.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`
+                    : ''
+                }
+                <div class="dive-kv"><span class="dive-kv-lbl">接入成本</span><p>${esc(tr.adoptionCost || '')}</p></div>
+                ${tr.alternativesCompare && !(Array.isArray(tr.comparisonTable) && tr.comparisonTable.length) ? `<div class="dive-kv"><span class="dive-kv-lbl">同类对比</span><p>${esc(tr.alternativesCompare)}</p></div>` : ''}
+                <div class="dive-kv dive-kv-accent" style="grid-column:1 / -1;"><span class="dive-kv-lbl">可借鉴启发</span><p>${esc(tr.personalTakeaway || '')}</p></div>
+              </div>
+            </section>
 
-          <section class="dive-pass">
-            <div class="dive-pass-head">
-              <span class="frontier-num">04</span>
-              <h2>局限、接入成本与个人启发</h2>
-            </div>
-            ${
-              Array.isArray(tr.limitations) && tr.limitations.length
-                ? `<div class="dive-subblock"><h3>当前局限</h3><ul>${tr.limitations.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`
-                : ''
-            }
-            <div class="dive-kv-grid" style="margin-top:14px;">
-              <div class="dive-kv"><span class="dive-kv-lbl">接入/迁移成本</span><p>${esc(tr.adoptionCost || '')}</p></div>
-              <div class="dive-kv"><span class="dive-kv-lbl">与同类方案对比</span><p>${esc(tr.alternativesCompare || '')}</p></div>
-              <div class="dive-kv dive-kv-accent" style="grid-column:1 / -1;"><span class="dive-kv-lbl">对我的启发</span><p>${esc(tr.personalTakeaway || '')}</p></div>
-            </div>
-          </section>
-
-          ${renderQuickFeedbackRow(`oss:${o.repo}`, '这篇开源深拆怎么样')}
-        </article>
+            ${renderQuickFeedbackRow(`oss:${o.repo}`, '这篇简报怎么样')}
+          </article>
+        </div>
       </div>`;
 
     bindQuickFeedback(root);
